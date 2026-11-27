@@ -34,7 +34,6 @@ const eslintConfig = defineConfig([
       "prefer-const": "error",
       "no-var": "error",
       "no-console": ["warn", { allow: ["warn", "error"] }],
-      "react/self-closing-comp": "error",
     },
   },
   {
@@ -93,9 +92,27 @@ const eslintConfig = defineConfig([
       ],
     },
   },
+  {
+    files: ["**/*.{jsx,tsx}"],
+    rules: { "react/self-closing-comp": "error" },
+  },
+  {
+    files: ["tests/**/*.cjs"],
+    rules: { "@typescript-eslint/no-require-imports": "off" },
+  },
   prettier,
   // Override default ignores of eslint-config-next.
-  globalIgnores([".next/**", "out/**", "build/**", "next-env.d.ts"]),
+  globalIgnores([
+    ".next/**",
+    "out/**",
+    "build/**",
+    "next-env.d.ts",
+    ".agents/**",
+    ".codex/**",
+    "test-results/**",
+    "playwright-report/**",
+    "artifacts/**",
+  ]),
 ]);
 
 export default eslintConfig;
