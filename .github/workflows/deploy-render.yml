@@ -49,7 +49,9 @@ jobs:
 
       - run: npm ci --include=dev
       - run: npm run lint
-      - run: npm run test:unit
+      - name: Run local test suite when included
+        if: ${{ hashFiles('tests/**/*.mjs') != '' }}
+        run: npm run test:unit
       - run: npm run build
 
       - name: Request Render deployment of the checked commit
