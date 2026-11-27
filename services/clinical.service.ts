@@ -184,6 +184,12 @@ export const clinicalService = {
     http
       .post(path(`visits/${visitId}/transfer`), input, { headers: { "Idempotency-Key": key() } })
       .then((r) => r.data),
+  startReceptionVerification: (visitId: string) =>
+    http
+      .put<{ visitId: string; verificationStartedAt: string; receptionDeskCode: string | null }>(
+        path(`visits/${visitId}/reception/start-verification`)
+      )
+      .then((r) => r.data),
   verify: (visitId: string, insuranceCardNumber?: string) =>
     http
       .put(path(`visits/${visitId}/verify`), { nationalIdVerified: true, insuranceCardNumber })

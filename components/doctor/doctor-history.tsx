@@ -130,7 +130,7 @@ function DoctorHistoryList({
           type="error"
           showIcon
           title="Không tải được lịch sử khám"
-          description={history.error}
+          description="Chưa thể tải lịch sử khám. Bộ lọc đang chọn được giữ nguyên; vui lòng thử lại."
           action={<Button onClick={() => void history.refresh()}>Thử lại</Button>}
         />
       )}

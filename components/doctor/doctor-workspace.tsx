@@ -75,7 +75,7 @@ export function DoctorWorkspace({ section = "" }: { section?: string }) {
                 type="error"
                 showIcon
                 title="Không tải được phòng khám"
-                description={rooms.error}
+                description="Chưa thể tải phòng được phân công. Vui lòng thử lại."
                 action={<Button onClick={() => void rooms.refresh()}>Thử lại</Button>}
               />
             ) : room ? (
@@ -295,7 +295,7 @@ function DoctorRoom({ room, section }: { room: { code: string; name: string }; s
           type="error"
           showIcon
           title="Không tải được hàng đợi"
-          description={queue.error}
+          description="Hàng đợi chưa được cập nhật. Thông tin đang hiển thị có thể đã cũ; vui lòng thử lại trước khi thao tác."
           action={<Button onClick={() => void queue.refresh()}>Thử lại</Button>}
         />
       )}
@@ -589,6 +589,7 @@ function DoctorRoom({ room, section }: { room: { code: string; name: string }; s
                   room={room}
                   view={view}
                   busy={busy}
+                  actionError={actionError}
                   canReceive={
                     !rows.some(
                       (item) => item.status === "IN_EXAMINATION" && item.visitId !== active.visitId

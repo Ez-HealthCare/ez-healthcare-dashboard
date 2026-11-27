@@ -1572,3 +1572,241 @@
     transition: none;
   }
 }
+
+/* Doctor follows the Reception/Nurse staff surface; clinical status colors stay semantic. */
+.doctorSurface {
+  color: var(--color-text);
+  font: 400 14px/22px var(--font-body);
+}
+.doctorSurface :is(button, input, textarea),
+.doctorSurface :global(.ant-select),
+.doctorSurface :global(.ant-form-item-label) > label {
+  font-family: var(--font-body);
+}
+.pageHeading h1 {
+  font: 700 28px/36px var(--font-body);
+  letter-spacing: -0.6px;
+}
+.pageHeading p {
+  font-size: 14px;
+  line-height: 22px;
+}
+.breadcrumb {
+  font-size: 13px;
+  line-height: 21px;
+}
+.roomSelector {
+  padding: var(--space-12) var(--space-16);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  background: var(--color-surface);
+}
+.card,
+.activePatientCard {
+  border: 1px solid var(--color-border);
+  box-shadow: none;
+  padding: var(--space-20);
+}
+.card h2,
+.activePatientCard h2 {
+  font: 600 18px/26px var(--font-body);
+}
+.card h3,
+.activePatientCard h3 {
+  font: 600 15px/23px var(--font-body);
+}
+.queueToolbar {
+  padding: var(--space-16);
+}
+.queueCard {
+  padding: var(--space-16);
+  border: 1px solid var(--color-border);
+  box-shadow: none;
+  transition:
+    border-color var(--motion-feedback),
+    background-color var(--motion-feedback);
+}
+.queueCard.selected {
+  border-color: var(--color-primary);
+  background: var(--color-selected);
+}
+.queueCard .actions {
+  padding-top: var(--space-12);
+}
+.queueCard p {
+  margin: var(--space-8) 0 var(--space-12);
+  font-size: 13px;
+  line-height: 21px;
+}
+.queueCard .tags {
+  gap: var(--space-4);
+  margin-block: var(--space-8);
+}
+.queueToolbar .filters {
+  background: var(--color-surface-subtle);
+  padding: var(--space-4);
+}
+.queueToolbar .filters button[aria-pressed="true"] {
+  color: var(--color-primary);
+  background: var(--color-selected);
+}
+.patientBanner {
+  gap: var(--space-16);
+}
+.patientBanner .avatar {
+  width: 48px;
+  height: 48px;
+  font-size: 18px;
+}
+.patientBanner h2 {
+  font-size: 20px;
+  line-height: 28px;
+}
+.patientTicket {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+.patientTicket strong {
+  font: 700 24px/32px var(--font-body);
+  color: var(--color-primary);
+}
+.vitals > div {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+}
+.vitals small,
+.vitals span {
+  font-size: 12px;
+  line-height: 20px;
+}
+.soft {
+  border: 1px solid var(--color-border);
+  border-left-width: 1px;
+}
+.roomStatus {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+.flowTabs button {
+  font: 500 14px/22px var(--font-body);
+}
+.flowTabs button:focus-visible,
+.filters button:focus-visible,
+.patientSelect:focus-visible {
+  outline: 2px solid var(--color-focus);
+  outline-offset: 3px;
+}
+.doctorSurface :global(.ant-btn) {
+  font: 600 14px/22px var(--font-body);
+}
+.doctorSurface :global(.ant-form-item-label) > label {
+  font-size: 13px;
+  font-weight: 500;
+}
+.doctorSurface :global(.ant-form-item) {
+  margin-bottom: var(--space-20);
+}
+.doctorSurface :global(.ant-input),
+.doctorSurface :global(.ant-input-number-input),
+.doctorSurface :global(.ant-select) {
+  font-size: 14px;
+}
+.doctorSurface :global(.ant-alert-title) {
+  font: 600 14px/22px var(--font-body);
+}
+.doctorSurface :global(.ant-alert-description) {
+  font: 400 13px/21px var(--font-body);
+}
+.contextSidebar > .card:first-child:has(.selectedOrder) {
+  border-top-width: 1px;
+}
+.doctorDialog {
+  color: var(--color-text);
+  font: 400 14px/22px var(--font-body);
+}
+.doctorDialog :global(.ant-modal-title) {
+  font: 700 20px/28px var(--font-body);
+}
+.doctorDialog :global(.ant-modal-body) {
+  max-height: calc(100dvh - 230px);
+  overflow-y: auto;
+  overflow-wrap: anywhere;
+}
+.doctorDialog :global(.ant-modal-footer) {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-8);
+  padding-top: var(--space-16);
+  border-top: 1px solid var(--color-border);
+}
+.doctorDialog :global(.ant-modal-footer .ant-btn + .ant-btn) {
+  margin-inline-start: 0;
+}
+.doctorDialog :global(.ant-btn) {
+  min-height: 40px;
+  height: auto;
+  white-space: normal;
+  font: 600 14px/22px var(--font-body);
+}
+.doctorDialog :global(.ant-alert-title) {
+  font: 600 14px/22px var(--font-body);
+}
+.doctorDialog :global(.ant-alert-description) {
+  font: 400 13px/21px var(--font-body);
+}
+@media (min-width: 1024px) {
+  .dashboardGrid,
+  .dashboardGrid[data-support="false"] {
+    grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+    gap: var(--space-20);
+  }
+  .dashboardGrid > .supportPane {
+    grid-column: 1 / -1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 767px) {
+  .pageHeading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .pageHeading h1 {
+    font-size: 24px;
+    line-height: 32px;
+  }
+  .pageHeading > .actions {
+    width: 100%;
+  }
+  .pageHeading > .actions > * {
+    flex: 1 1 140px;
+  }
+  .card,
+  .activePatientCard {
+    padding: var(--space-16);
+  }
+  .roomSelector {
+    padding: var(--space-12);
+  }
+  .doctorSurface :global(.ant-input),
+  .doctorSurface :global(.ant-input-number-input) {
+    font-size: 16px;
+  }
+  .doctorSurface :global(.ant-btn),
+  .doctorDialog :global(.ant-btn) {
+    min-height: 44px;
+  }
+  .doctorDialog :global(.ant-modal-footer) > button {
+    flex: 1 1 100%;
+  }
+  .patientTicket strong {
+    font-size: 20px;
+    line-height: 28px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .queueCard {
+    transition: none;
+  }
+}

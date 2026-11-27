@@ -37,6 +37,8 @@ export function ReceptionWorkspace({ section = "" }: { section?: string }) {
   const [queueFilter, setQueueFilter] = useState("all");
   const [mobilePane, setMobilePane] = useState("queue");
   const [verificationOpen, setVerificationOpen] = useState(false);
+  const [verificationPending, setVerificationPending] = useState(false);
+  const verificationLock = useRef(false);
   const [verificationVisit, setVerificationVisit] = useState<ReceptionVisit>();
   const [pauseOpen, setPauseOpen] = useState(false);
   const [pauseReason, setPauseReason] = useState("");
@@ -111,6 +113,29 @@ export function ReceptionWorkspace({ section = "" }: { section?: string }) {
     } finally {
       actionLock.current = false;
       setActing(false);
+    }
+  };
+
+  const openVerification = async (visit: ReceptionVisit) => {
+    if (verificationLock.current) return;
+    verificationLock.current = true;
+    setVerificationPending(true);
+    setActionError("");
+    try {
+      const started =
+        visit.receptionWorkflowEnabled &&
+        visit.status === "HALL_WAITING" &&
+        visit.ticketStatus === "CALLED"
+          ? await clinicalActions.startReceptionVerification(visit.visitId)
+          : null;
+      // Keep the selected patient's snapshot even if queue polling changes selection.
+      setVerificationVisit({ ...visit, ...started });
+      setVerificationOpen(true);
+    } catch (error) {
+      setActionError(clinicalErrorMessage(error));
+    } finally {
+      verificationLock.current = false;
+      setVerificationPending(false);
     }
   };
 
@@ -467,9 +492,10 @@ export function ReceptionWorkspace({ section = "" }: { section?: string }) {
                   type="primary"
                   block
                   className={styles.openVerification}
+                  disabled={verificationPending}
+                  loading={verificationPending}
                   onClick={() => {
-                    setVerificationVisit(selected);
-                    setVerificationOpen(true);
+                    void openVerification(selected);
                   }}
                 >
                   Mở phiếu tiếp nhận & xác minh →
@@ -542,8 +568,11 @@ export function ReceptionWorkspace({ section = "" }: { section?: string }) {
       </Modal>
       <Modal
         open={verificationOpen}
+        closable={!verificationPending}
+        keyboard={!verificationPending}
+        mask={{ closable: !verificationPending }}
         onCancel={() => {
-          if (confirmDiscardChanges()) setVerificationOpen(false);
+          if (!verificationLock.current && confirmDiscardChanges()) setVerificationOpen(false);
         }}
         title="Phiếu tiếp nhận bệnh nhân"
         footer={null}
@@ -553,6 +582,10 @@ export function ReceptionWorkspace({ section = "" }: { section?: string }) {
         {verificationVisit && (
           <ReceptionVerification
             visit={verificationVisit}
+            onPendingChange={(pending) => {
+              verificationLock.current = pending;
+              setVerificationPending(pending);
+            }}
             onComplete={async () => {
               setVerificationOpen(false);
               await queue.refresh();

@@ -126,3 +126,50 @@
     display: grid;
   }
 }
+
+/* The same staff typography and surface rhythm as Reception/Nurse. */
+.page {
+  color: var(--color-text);
+  font: 400 14px/22px var(--font-body);
+}
+.page h1 {
+  font: 700 28px/36px var(--font-body);
+  letter-spacing: -0.6px;
+}
+.page h2 {
+  font: 600 18px/26px var(--font-body);
+}
+.filters {
+  gap: var(--space-16);
+  padding: var(--space-20);
+}
+.card {
+  box-shadow: none;
+  padding: var(--space-20);
+}
+.list {
+  gap: var(--space-12);
+}
+.page :global(.ant-btn) {
+  font: 600 14px/22px var(--font-body);
+  min-height: 40px;
+}
+.page :global(.ant-input) {
+  font-family: var(--font-body);
+}
+.filters label > span {
+  font: 500 13px/21px var(--font-body);
+}
+@media (max-width: 767px) {
+  .page h1 {
+    font-size: 24px;
+    line-height: 32px;
+  }
+  .filters,
+  .card {
+    padding: var(--space-16);
+  }
+  .page :global(.ant-btn) {
+    min-height: 44px;
+  }
+}

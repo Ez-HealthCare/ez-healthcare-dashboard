@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Alert, Button, Checkbox, Form, Input, Select, Space } from "antd";
 import { clinicalActions, useClinicalData } from "@/hooks/use-clinical";
+import { formatDateTime } from "@/lib/display-format";
 import { clinicalErrorMessage } from "@/lib/clinical-error";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import type { SymptomDeclaration } from "@/lib/types/clinical";
@@ -16,6 +17,7 @@ export function VisitDeclaration({ visitId }: { visitId: string }) {
   const initialized = useRef(false);
   const lock = useRef(false);
   const [revision, setRevision] = useState(0);
+  const [lastSaved, setLastSaved] = useState<SymptomDeclaration | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -23,14 +25,17 @@ export function VisitDeclaration({ visitId }: { visitId: string }) {
   const noSymptoms = Form.useWatch("noCurrentSymptoms", form);
   useEffect(() => {
     if (!data.data || initialized.current) return;
+    form.resetFields();
     form.setFieldsValue(
       data.data.patientDeclaration ?? { symptomCodes: [], noCurrentSymptoms: false }
     );
     setRevision(data.data.patientDeclaration?.revision ?? 0);
+    setLastSaved(data.data.patientDeclaration);
     initialized.current = true;
   }, [data.data, form]);
   const save = async (completed: boolean) => {
     if (lock.current || !data.data?.patientEditable) return;
+    if (!changes.dirty && (!completed || lastSaved?.completed)) return;
     const values = form.getFieldsValue();
     if (
       completed &&
@@ -50,7 +55,11 @@ export function VisitDeclaration({ visitId }: { visitId: string }) {
         revision,
         completed,
       });
-      setRevision(saved.patientDeclaration?.revision ?? revision);
+      if (!saved.patientDeclaration)
+        throw new Error("Chưa xác nhận được bản khai đã lưu. Vui lòng tải lại để kiểm tra.");
+      setRevision(saved.patientDeclaration.revision);
+      setLastSaved(saved.patientDeclaration);
+      form.setFieldsValue(saved.patientDeclaration);
       changes.markSaved();
       setNotice(
         completed
@@ -95,8 +104,6 @@ export function VisitDeclaration({ visitId }: { visitId: string }) {
           description="Bạn có thể lưu nháp lý do khám hoặc nhờ Điều dưỡng hỗ trợ."
         />
       )}
-      {error && <Alert type="error" showIcon title="Chưa lưu được bản khai" description={error} />}
-      {notice && <p role="status">{notice}</p>}
       {data.data && !data.data.patientEditable && (
         <Alert
           type="info"
@@ -113,6 +120,7 @@ export function VisitDeclaration({ visitId }: { visitId: string }) {
           description="Nội dung đang nhập chưa được đưa vào hồ sơ. Vui lòng trao đổi với Điều dưỡng để bổ sung."
           action={
             <Button
+              disabled={busy}
               onClick={() => {
                 if (changes.confirmDiscard()) {
                   initialized.current = false;
@@ -129,7 +137,7 @@ export function VisitDeclaration({ visitId }: { visitId: string }) {
         <p role="status">
           {changes.dirty
             ? "Có thay đổi chưa lưu"
-            : data.data.patientDeclaration?.completed
+            : lastSaved?.completed
               ? "Đã hoàn tất tự khai"
               : "Chưa hoàn tất khai triệu chứng"}
         </p>
@@ -138,7 +146,11 @@ export function VisitDeclaration({ visitId }: { visitId: string }) {
         form={form}
         layout="vertical"
         disabled={busy || !data.data?.patientEditable}
-        onValuesChange={changes.markDirty}
+        onValuesChange={() => {
+          changes.markDirty();
+          setNotice("");
+          setError("");
+        }}
       >
         <Form.Item name="chiefComplaint" label="Lý do đến khám">
           <Input.TextArea maxLength={2000} rows={2} />
@@ -176,13 +188,23 @@ export function VisitDeclaration({ visitId }: { visitId: string }) {
         </Form.Item>
         {data.data?.patientEditable && (
           <Space wrap>
-            <Button loading={busy} onClick={() => void save(false)}>
+            <Button
+              disabled={busy || !changes.dirty}
+              loading={busy}
+              onClick={() => void save(false)}
+            >
               Lưu nháp
             </Button>
-            <Button type="primary" loading={busy} onClick={() => void save(true)}>
+            <Button
+              type="primary"
+              disabled={busy || (!changes.dirty && !!lastSaved?.completed)}
+              loading={busy}
+              onClick={() => void save(true)}
+            >
               Hoàn tất khai triệu chứng
             </Button>
             <Button
+              disabled={busy}
               onClick={() => {
                 if (!changes.confirmDiscard()) return;
                 initialized.current = false;
@@ -194,6 +216,27 @@ export function VisitDeclaration({ visitId }: { visitId: string }) {
           </Space>
         )}
       </Form>
+      {error && <Alert type="error" showIcon title="Chưa lưu được bản khai" description={error} />}
+      {notice && (
+        <Alert
+          type="success"
+          showIcon
+          title={lastSaved?.completed ? "Đã hoàn tất khai triệu chứng" : "Đã lưu nháp"}
+          description={
+            <>
+              <p>{notice}</p>
+              {lastSaved?.savedAt && <p>Đã lưu lúc {formatDateTime(lastSaved.savedAt)}</p>}
+            </>
+          }
+        />
+      )}
+      {lastSaved && !changes.dirty && !notice && (
+        <p role="status">
+          {lastSaved.completed ? "Bản tự khai đã hoàn tất" : "Bản nháp đã được lưu"}
+          {lastSaved.savedAt ? ` · ${formatDateTime(lastSaved.savedAt)}` : ""}. Bạn có thể chỉnh sửa
+          trước khi Điều dưỡng bắt đầu sàng lọc.
+        </p>
+      )}
     </section>
   );
 }

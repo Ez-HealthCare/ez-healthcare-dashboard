@@ -49,3 +49,7 @@ Bằng chứng: API src/visit/symptom-workflow.ts (lọc theo mã và isActive);
 Kịch bản nền: [E2E toàn actor](../testing/E2E_ALL_ACTORS_MANUAL.md), [nghiệp vụ Phase 1–3](../product/business-flow-phase-1-3.md), [rà Nurse](../product/nurse-business-audit.md). Các tài liệu cũ là nguồn đối chiếu, không phải bằng chứng hiện trạng hoàn tất.
 
 Bước tiếp theo: rà chi tiết tương tác Patient và Reception trong R1, ghi từng phát hiện có cách tái hiện và tiêu chí sửa; sau đó kiểm hai đầu bàn giao với Nurse trước khi sang Doctor.
+
+## Cập nhật 27/11/2026
+
+AI-01 đã được sửa và có hồi quy trong đợt R1; loại IMAGING đã được gộp về LABORATORY trước đó. Xem [biên bản R1](ACTOR_R1_REVIEW_2026-11-27.md) để phân biệt phần đã kiểm và phần chưa nghiệm thu.

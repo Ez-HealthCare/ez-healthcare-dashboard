@@ -28,3 +28,7 @@
 - [Tổng hợp thay đổi từ mốc feat-admin — 27/11/2026](analysis/CHANGE_SUMMARY_SINCE_FEAT_ADMIN_2026-11-27.md) — phần đã triển khai, migration, kiểm chứng và việc còn lại.
 
 - [Thống nhất loại phòng xét nghiệm](technical/laboratory-room-unification.md) — mã LABORATORY, nhãn tiếng Việt, migration local và kiểm chứng ngày 27/11/2026.
+
+- [R1: luồng khám thường và bàn giao](analysis/ACTOR_R1_REVIEW_2026-11-27.md) — lỗi đã sửa, hồi quy API/UI và các nhánh còn cần kiểm.
+
+- [Đồng bộ UI Doctor theo Nurse/Reception](design/DOCTOR_UI_ALIGNMENT_2026-11-27.md) — bố cục, typography, popup và kiểm chứng desktop/tablet/mobile.

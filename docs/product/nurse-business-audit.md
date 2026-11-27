@@ -140,3 +140,15 @@ Phạm vi lần cập nhật: UI, không đổi nghiệp vụ/API. Dùng cùng d
 Lịch sử có bộ lọc dạng grid với nhãn rõ, bảng dùng cùng font/màu, vùng cuộn bảng riêng trên mobile. Dashboard giữ queue trái và nội dung Patient phải; form thu về một cột trên màn hình nhỏ. CSS giới hạn trong Nurse và popup Nurse, không thay style Receptionist/Doctor/Admin.
 
 Đã kiểm TypeScript, ESLint, 62 tests frontend; Chromium kiểm các luồng UI và lịch sử sau reload, màn hình 390px không tràn. Đã xem ảnh desktop Bàn làm việc, phiếu sàng lọc, popup và lịch sử mobile với dữ liệu giả. Build lần đầu đạt; lần cuối sau tinh chỉnh CSS biên dịch/tạo trang xong nhưng exit 1 do SecurityFatalError Next.js hiện có. Không nâng dependency. Bộ kiểm thử trình duyệt đã được bổ sung ảnh QA và chờ đúng textarea của phiếu, tránh nhận nhầm form popup đang đóng.
+
+## 13. Tên phòng tiếng Việt và lỗi phân phòng thiếu lịch — 27/11/2026
+
+Đối chiếu read-only Neon tại thời điểm báo lỗi: không có doctor_schedules cho ngày 27/11/2026. Đây là điều kiện chặn phân phòng thường; không tự thêm lịch hoặc bỏ kiểm lịch để làm test. Chưa có bằng chứng request cụ thể trong ảnh đã thành công: lượt phải tiếp tục ở Chờ phân phòng khi API từ chối, giữ nguyên sinh hiệu đã lưu.
+
+Đã sửa: backend có mã ROOM_SCHEDULE_MISSING riêng thay vì dùng ROOM_ACCESS_DENIED; frontend Việt hóa thông báo thiếu lịch và hiển thị actionError ngay trong popup. Giữ nguyên phòng/lý do khi lỗi để thử lại. Popup khóa đóng và sửa lý do khi pending, tiếp tục dùng ref lock chống gửi lặp. Tiêu đề đổi thành Xác nhận phân phòng khám. Không thay quota, lịch bác sĩ hoặc readiness.
+
+Tên 12 phòng chuẩn được chuẩn hóa khi ORM đọc qua Department.AfterLoad và trong seed mới; không chạy seed hoặc cập nhật dữ liệu DB hàng loạt. Tên tùy chỉnh không khớp chính xác tên chuẩn được giữ. Đã đọc bằng ORM trong READ ONLY trên Neon để xác nhận danh mục thực trả về tiếng Việt. Ví dụ: P.102 Nội tổng quát; P.103 Tim mạch; P.105 Hô hấp; P.106 Thận - Tiết niệu; P.107 Lão khoa; P.108 Ngoại tổng quát. P.104/P.302 vẫn mang tên kỹ thuật Siêu âm/X-quang, loại LABORATORY theo quy tắc đã chốt.
+
+Kiểm chứng: 33 backend tests (dịch tên phòng, Reception, constants), 77 frontend tests đạt; lint/build hai repo đạt ở lần cuối. Next vẫn có cảnh báo bảo mật phiên bản hiện tại. Browser tests/nurse-assignment.browser.cjs tái hiện lỗi chỉ ở ngoài popup trước sửa; sau sửa desktop/mobile390 thấy lỗi trong popup, giữ lý do, retry thành công và double-click chỉ gửi một request cho lần retry. Fixture API mô phỏng lịch được bổ sung trước retry, không tạo lịch trên Neon. Ảnh mobile: C:/Users/user/AppData/Local/Temp/patient-polling-S5sUkp/assignment-error.png. Không chạy lại toàn bộ E2E PostgreSQL trong lượt này.
+
+Để tiếp tục test: restart API/web cùng code mới; Admin tạo lịch bác sĩ hoạt động cho phòng đã chọn, đúng ngày/ca và còn suất, rồi Nurse mở lại ca Chờ phân phòng và xác nhận. Không cần migration mới.

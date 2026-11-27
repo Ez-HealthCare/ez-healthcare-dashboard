@@ -112,6 +112,7 @@ export type ReceptionRequestDraft = Omit<
 >;
 
 export interface ReceptionVisit {
+  receptionWorkflowEnabled?: boolean;
   intakeCompletedAt?: string | null;
   triageNurseId?: string;
   historyUnfinished?: boolean;

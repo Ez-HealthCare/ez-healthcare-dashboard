@@ -13,14 +13,17 @@ import styles from "./reception-verification.module.css";
 export function ReceptionVerification({
   visit,
   onComplete,
+  onPendingChange,
 }: {
   visit: ReceptionVisit;
   onComplete: () => Promise<void>;
+  onPendingChange?: (pending: boolean) => void;
 }) {
   return (
     <ReceptionVerificationForm
       key={`${visit.visitId}-${visit.patient.insuranceCardNumber || ""}`}
       onComplete={onComplete}
+      onPendingChange={onPendingChange}
       visit={visit}
     />
   );
@@ -29,9 +32,11 @@ export function ReceptionVerification({
 function ReceptionVerificationForm({
   visit,
   onComplete,
+  onPendingChange,
 }: {
   visit: ReceptionVisit;
   onComplete: () => Promise<void>;
+  onPendingChange?: (pending: boolean) => void;
 }) {
   const [insuranceCardNumber, setInsuranceCardNumber] = useState(
     visit.patient.insuranceCardNumber || ""
@@ -49,6 +54,7 @@ function ReceptionVerificationForm({
   const run = async (action: () => Promise<unknown>, success: string) => {
     if (lock.current) return;
     lock.current = true;
+    onPendingChange?.(true);
     setError("");
     try {
       setLoading(true);
@@ -60,6 +66,7 @@ function ReceptionVerificationForm({
       setError(clinicalErrorMessage(error));
     } finally {
       lock.current = false;
+      onPendingChange?.(false);
       setLoading(false);
     }
   };
@@ -90,10 +97,12 @@ function ReceptionVerificationForm({
             <Input
               onChange={(event) => setInsuranceCardNumber(event.target.value)}
               placeholder="Nhập hoặc đối chiếu số thẻ BHYT"
+              disabled={loading}
               value={insuranceCardNumber}
             />
           </label>
           <Checkbox
+            disabled={loading}
             checked={nationalIdVerified}
             onChange={(event) => setNationalIdVerified(event.target.checked)}
           >
@@ -106,6 +115,7 @@ function ReceptionVerificationForm({
                 onChange={(event) => setReason(event.target.value)}
                 placeholder="Ví dụ: CCCD không khớp với người đến khám"
                 rows={2}
+                disabled={loading}
                 value={reason}
               />
             </label>

@@ -102,6 +102,7 @@ export function DoctorWorkbench({
   view,
   busy,
   canReceive,
+  actionError,
   act,
   onView,
   onComplete,
@@ -113,6 +114,7 @@ export function DoctorWorkbench({
   view: DoctorView;
   busy: boolean;
   canReceive: boolean;
+  actionError?: string;
   act: DoctorAction;
   onView: (view: DoctorView) => void;
   onComplete: (completion: DoctorCompletion) => void;
@@ -331,7 +333,7 @@ export function DoctorWorkbench({
           type="error"
           showIcon
           title="Không tải được hồ sơ lượt khám"
-          description={dossier.error}
+          description="Hồ sơ chưa được cập nhật. Vui lòng tải lại để đối chiếu thông tin mới nhất."
           action={<Button onClick={() => void dossier.refresh()}>Thử lại</Button>}
         />
       )}
@@ -605,7 +607,7 @@ export function DoctorWorkbench({
                         <Alert
                           type="error"
                           title="Không tải được chuyên khoa"
-                          description={departments.error}
+                          description="Chưa thể tải danh mục phòng. Vui lòng thử lại trước khi chọn nơi bàn giao."
                         />
                       )}
                       <Form.Item
@@ -847,6 +849,7 @@ export function DoctorWorkbench({
         </>
       )}
       <Modal
+        className={styles.doctorDialog}
         title="Xác nhận chỉ định cận lâm sàng"
         open={orderConfirm}
         okText="Gửi chỉ định"
@@ -890,6 +893,9 @@ export function DoctorWorkbench({
           }
         }}
       >
+        {actionError && (
+          <Alert type="error" showIcon title="Chưa hoàn tất thao tác" description={actionError} />
+        )}
         <p>
           <strong>{patient.patientName}</strong> · {patient.clinicTicketNumber}
         </p>
@@ -904,6 +910,7 @@ export function DoctorWorkbench({
         {pregnancy && <Alert type="warning" showIcon title="Đã ghi nhận nghi ngờ có thai" />}
       </Modal>
       <Modal
+        className={styles.doctorDialog}
         title="Xác nhận chuyển chuyên khoa"
         open={!!pendingTransfer}
         okText="Chuyển chuyên khoa"
@@ -937,6 +944,9 @@ export function DoctorWorkbench({
           }
         }}
       >
+        {actionError && (
+          <Alert type="error" showIcon title="Chưa hoàn tất thao tác" description={actionError} />
+        )}
         <p>
           <strong>{patient.patientName}</strong> · {patient.clinicTicketNumber}
         </p>
@@ -945,7 +955,7 @@ export function DoctorWorkbench({
       </Modal>
       <Modal
         title="Xem lại kết luận & Đơn thuốc"
-        className={styles.prescriptionReviewModal}
+        className={`${styles.prescriptionReviewModal} ${styles.doctorDialog}`}
         width={800}
         centered
         open={!!pendingConclusion}
@@ -981,6 +991,9 @@ export function DoctorWorkbench({
           }
         }}
       >
+        {actionError && (
+          <Alert type="error" showIcon title="Chưa hoàn tất thao tác" description={actionError} />
+        )}
         <div className={styles.prescriptionReview}>
           <div className={styles.reviewPatient}>
             <div>

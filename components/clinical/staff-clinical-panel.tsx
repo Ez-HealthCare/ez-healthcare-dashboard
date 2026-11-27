@@ -217,6 +217,7 @@ function NursePanelContent({
                 )?.code
               );
               setOverrideReason("");
+              setActionError("");
               setAssigning(row);
             } catch (error) {
               setActionError(clinicalErrorMessage(error));
@@ -476,6 +477,7 @@ function NursePanelContent({
                     changes.markSaved();
                     setSelected(undefined);
                     if (!emergency) {
+                      setActionError("");
                       setAssigning({
                         ...selected,
                         vital: values,
@@ -750,9 +752,12 @@ function NursePanelContent({
       <Modal
         className={nurseStyles.confirmModal}
         width={672}
-        title="Xác nhận hoàn tất sàng lọc"
+        title="Xác nhận phân phòng khám"
 
         open={!!assigning}
+        closable={!submitting}
+        keyboard={!submitting}
+        mask={{ closable: !submitting }}
         okText="Xác nhận phân phòng"
         cancelText="Hủy"
         confirmLoading={submitting}
@@ -794,6 +799,9 @@ function NursePanelContent({
         }}
         onCancel={() => !submitting && setAssigning(undefined)}
       >
+        {actionError && (
+          <Alert type="error" showIcon title="Chưa phân phòng được" description={actionError} />
+        )}
         {assigning && (
           <div className={nurseStyles.confirmSummary}>
             <PatientIdentity visit={assigning} />
@@ -837,6 +845,7 @@ function NursePanelContent({
             required={departmentCode !== suggestedDepartmentCode}
           >
             <Input.TextArea
+              disabled={submitting}
               value={overrideReason}
               maxLength={2000}
               rows={2}

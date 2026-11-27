@@ -35,7 +35,7 @@ export function ResultDetail({ stepId }: { stepId: string }) {
         type="error"
         showIcon
         title="Không tải được kết quả"
-        description={result.error}
+        description="Chưa thể tải kết quả đã lưu. Vui lòng thử lại; không nhập lại kết quả thay cho dữ liệu chưa tải được."
         action={<Button onClick={() => void result.refresh()}>Thử lại</Button>}
       />
     );
