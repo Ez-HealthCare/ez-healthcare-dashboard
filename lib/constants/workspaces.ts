@@ -14,9 +14,6 @@ export const WORKSPACES = {
     description: "Tiếp nhận hành chính, xác minh hồ sơ và điều phối hàng đợi tại quầy.",
     navigation: [
       ["", "Bàn làm việc tiếp nhận"],
-      ["queue", "Hàng đợi"],
-      ["appointments", "Lịch hẹn"],
-      ["requests", "Yêu cầu tiếp nhận"],
       ["records", "Tra cứu hồ sơ"],
     ],
   },
@@ -26,8 +23,7 @@ export const WORKSPACES = {
     description: "Ghi nhận dấu hiệu sinh tồn, sàng lọc nguy cơ và điều phối lâm sàng trước khám.",
     navigation: [
       ["", "Bàn làm việc"],
-      ["queue", "Hàng đợi sàng lọc"],
-      ["history", "Lịch sử bàn giao"],
+      ["history", "Lịch sử sàng lọc"],
       ["records", "Tra cứu hồ sơ"],
     ],
   },
@@ -55,6 +51,15 @@ export const WORKSPACES = {
       ["settings", "Cấu hình"],
     ],
   },
+  lab: {
+    label: "Kỹ thuật viên cận lâm sàng",
+    path: ROUTES.LAB,
+    description: "Tiếp nhận chỉ định và trả kết quả cận lâm sàng.",
+    navigation: [
+      ["", "Bàn thực hiện"],
+      ["results", "Kết quả đã trả"],
+    ],
+  },
 } as const;
 
 export type Workspace = keyof typeof WORKSPACES;
@@ -73,6 +78,8 @@ export function workspaceForRole(role: string): Workspace | undefined {
       return "receptionist";
     case "DOCTOR":
       return "doctor";
+    case "LAB_TECHNICIAN":
+      return "lab";
     case "ADMIN":
       return "admin";
     default:

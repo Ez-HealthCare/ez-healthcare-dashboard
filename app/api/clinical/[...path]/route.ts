@@ -1,11 +1,18 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { authCookieHeader } from "@/services/auth-proxy.server";
-import { isClinicalProxyPath, proxyClinicalRequest } from "@/services/clinical-proxy.server";
+import {
+  isClinicalProxyPath,
+  isClinicalProxyDeletePath,
+  proxyClinicalRequest,
+} from "@/services/clinical-proxy.server";
 
 async function handle(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   const path = (await context.params).path.join("/");
   if (!isClinicalProxyPath(path)) {
     return NextResponse.json({ message: "Not found" }, { status: 404 });
+  }
+  if (request.method === "DELETE" && !isClinicalProxyDeletePath(path)) {
+    return NextResponse.json({ message: "Method not allowed" }, { status: 405 });
   }
   if (request.method !== "GET") {
     const origin = request.headers.get("origin");
@@ -40,3 +47,5 @@ export const GET = handle;
 export const POST = handle;
 export const PUT = handle;
 export const PATCH = handle;
+
+export const DELETE = handle;

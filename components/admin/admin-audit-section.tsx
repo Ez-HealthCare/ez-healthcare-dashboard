@@ -1,10 +1,17 @@
 "use client";
 
+import { useAdminSessionState } from "@/hooks/use-admin-interaction";
 import { useCallback, useState } from "react";
 import { Button, Input, Modal, Select, Table, Tag, Typography } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import dayjs from "dayjs";
-import { adminActions, useAdminData, type AuditLogItem } from "@/hooks/use-admin";
+import {
+  ADMIN_LIST_PAGINATION,
+  adminActions,
+  useAdminData,
+  type AuditLogItem,
+} from "@/hooks/use-admin";
+import { AdminLoadError } from "./admin-load-error";
 import styles from "./admin-workspace.module.css";
 
 const { Title } = Typography;
@@ -20,6 +27,7 @@ const ROLE_COLORS: Record<string, string> = {
 };
 
 const ACTION_TAGS: Record<string, { color: string; label: string }> = {
+  CHANGE_USER_ROLE: { color: "orange", label: "Thay đổi vai trò" },
   CREATE_STAFF_USER: { color: "green", label: "Tạo nhân viên" },
   UPDATE_STAFF_USER: { color: "blue", label: "Cập nhật nhân viên" },
   TOGGLE_USER_STATUS: { color: "orange", label: "Đổi trạng thái tài khoản" },
@@ -28,6 +36,11 @@ const ACTION_TAGS: Record<string, { color: string; label: string }> = {
   DELETE_SCHEDULE: { color: "volcano", label: "Hủy ca bác sĩ" },
   CREATE_RECEPTION_SHIFT: { color: "purple", label: "Phân ca quầy tiếp đón" },
   DELETE_RECEPTION_SHIFT: { color: "volcano", label: "Hủy ca quầy tiếp đón" },
+  PAUSE_DEPARTMENT: { color: "gold", label: "Tạm dừng phòng" },
+  RESUME_DEPARTMENT: { color: "green", label: "Mở lại phòng" },
+  RESTORE_DEPARTMENT: { color: "cyan", label: "Khôi phục phòng lưu trữ" },
+  ARCHIVE_DEPARTMENT: { color: "volcano", label: "Lưu trữ phòng" },
+  DELETE_DEPARTMENT: { color: "volcano", label: "Xóa phòng chưa sử dụng" },
   UPDATE_DEPARTMENT: { color: "geekblue", label: "Cập nhật phòng khám" },
   UPDATE_SYSTEM_CONFIG: { color: "gold", label: "Cập nhật cấu hình" },
   CREATE_TRIAGE_RULE: { color: "lime", label: "Tạo rule sàng lọc" },
@@ -36,11 +49,11 @@ const ACTION_TAGS: Record<string, { color: string; label: string }> = {
 };
 
 export function AdminAuditSection() {
-  const [action, setAction] = useState<string | undefined>();
+  const [action, setAction] = useAdminSessionState<string | undefined>("audit.action");
   const [actorRole, setActorRole] = useState<string | undefined>();
-  const [search, setSearch] = useState("");
-  const [page, setPage] = useState(1);
-  const [limit] = useState(20);
+  const [search, setSearch] = useAdminSessionState("audit.search", "");
+  const [page, setPage] = useAdminSessionState("audit.page", 1);
+  const limit = ADMIN_LIST_PAGINATION.pageSize;
   const [selectedLog, setSelectedLog] = useState<AuditLogItem | null>(null);
 
   const loadData = useCallback(() => {
@@ -53,7 +66,11 @@ export function AdminAuditSection() {
     });
   }, [action, actorRole, search, page, limit]);
 
-  const { data, loading, refresh } = useAdminData(loadData, 20_000);
+  const { data, loading, error, refresh } = useAdminData(
+    loadData,
+    20_000,
+    JSON.stringify([action, actorRole, search, page])
+  );
 
   const columns: ColumnsType<AuditLogItem> = [
     {
@@ -88,7 +105,9 @@ export function AdminAuditSection() {
       render: (_, row) => (
         <div>
           <span style={{ fontWeight: 600 }}>{row.targetEntityType}</span>
-          <div style={{ fontSize: 11, color: "#94a3b8" }}>{row.targetEntityId}</div>
+          <div style={{ fontSize: 12, color: "var(--admin-muted, #50647b)" }}>
+            {row.targetEntityId}
+          </div>
         </div>
       ),
     },
@@ -114,10 +133,9 @@ export function AdminAuditSection() {
 
   return (
     <>
-      <div className={styles.breadcrumb}>Quản trị hệ thống › Nhật ký kiểm toán hoạt động</div>
       <div className={styles.pageHeading}>
         <div>
-          <h1>Nhật Ký Hoạt Động (Audit Trail)</h1>
+          <h1>Nhật ký hoạt động</h1>
           <p>
             Ghi nhận toàn bộ vết thao tác hệ thống theo tiêu chuẩn an toàn y tế và truy vết phân
             quyền.
@@ -129,18 +147,23 @@ export function AdminAuditSection() {
       </div>
 
       <div className={styles.filterBar}>
-        <div className={styles.filterGroup}>
+        <div className={styles.listFilters}>
           <Input.Search
-            placeholder="Tìm theo hành động / đối tượng..."
+            placeholder="Tìm hành động, mã đối tượng hoặc chi tiết"
             allowClear
-            style={{ width: 280 }}
+            aria-label="Từ khóa tìm kiếm"
+            defaultValue={search}
+            key={"audit-search:" + search}
+            enterButton="Tìm"
+            className={styles.searchField}
             onSearch={(val) => {
-              setSearch(val);
+              setSearch(val.trim());
               setPage(1);
             }}
           />
 
           <Select
+            aria-label="Lọc vai trò tác nhân"
             placeholder="Lọc vai trò tác nhân"
             allowClear
             style={{ width: 180 }}
@@ -149,15 +172,11 @@ export function AdminAuditSection() {
               setActorRole(val);
               setPage(1);
             }}
-            options={[
-              { label: "ADMIN (Quản trị)", value: "ADMIN" },
-              { label: "DOCTOR (Bác sĩ)", value: "DOCTOR" },
-              { label: "NURSE (Điều dưỡng)", value: "NURSE" },
-              { label: "RECEPTIONIST (Lễ tân)", value: "RECEPTIONIST" },
-            ]}
+            options={Object.keys(ROLE_COLORS).map((value) => ({ label: value, value }))}
           />
 
           <Select
+            aria-label="Lọc loại hành động"
             placeholder="Lọc loại hành động"
             allowClear
             style={{ width: 220 }}
@@ -174,15 +193,20 @@ export function AdminAuditSection() {
         </div>
       </div>
 
+      <AdminLoadError error={error} refresh={refresh} />
       <div className={styles.tableCard}>
+        <p className={styles.tableHint}>Cuộn ngang để xem đầy đủ các cột.</p>
         <Table
+          scroll={{ x: 1040 }}
+          tableLayout="fixed"
+          locale={{ emptyText: error ? "Dữ liệu chưa tải được." : "Không có sự kiện phù hợp." }}
           dataSource={data?.items || []}
           columns={columns}
           rowKey="id"
           loading={loading}
           pagination={{
             current: page,
-            pageSize: limit,
+            ...ADMIN_LIST_PAGINATION,
             total: data?.total || 0,
             showTotal: (total) => `Tổng ${total} nhật ký hoạt động`,
             onChange: (p) => setPage(p),
@@ -192,7 +216,9 @@ export function AdminAuditSection() {
       </div>
 
       <Modal
-        title="Chi Tiết Thao Tác (Audit Log Payload)"
+        centered
+        className={styles.dialog}
+        title="Chi tiết thao tác"
         open={!!selectedLog}
         onCancel={() => setSelectedLog(null)}
         footer={[

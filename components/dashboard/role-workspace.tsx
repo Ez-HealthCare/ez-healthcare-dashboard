@@ -12,6 +12,7 @@ import styles from "./role-workspace.module.css";
 import { NurseWorkspace } from "@/components/clinical/nurse-workspace";
 import { DoctorWorkspace } from "@/components/doctor/doctor-workspace";
 import { ReceptionShell } from "@/components/reception/reception-shell";
+import { LabWorkspace } from "@/components/lab/lab-workspace";
 import { AdminWorkspace } from "@/components/admin/admin-workspace";
 
 export function RoleWorkspace({
@@ -24,6 +25,7 @@ export function RoleWorkspace({
   const user = useIdentity();
   const config = WORKSPACES[workspace];
   if (!canAccessWorkspace(user.role, workspace)) return <WorkspaceAccessDenied />;
+  if (workspace === "lab") return <LabWorkspace section={section} />;
   if (workspace === "nurse") return <NurseWorkspace section={section} />;
   if (workspace === "receptionist") return <ReceptionShell section={section} />;
   if (workspace === "doctor") return <DoctorWorkspace section={section} />;

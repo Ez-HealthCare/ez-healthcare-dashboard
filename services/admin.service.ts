@@ -1,6 +1,7 @@
 import { http } from "@/lib/api/http";
 
 export interface AdminUserItem {
+  accountOrigin?: "PATIENT" | "STAFF" | "UNVERIFIED";
   id: string;
   name: string;
   email: string;
@@ -39,7 +40,16 @@ export interface AdminStats {
   };
 }
 
+export interface DepartmentClosureCheck {
+  departmentId: string;
+  code: string;
+  canPause: boolean;
+  blockers: string[];
+  schedules: Array<{ id: string; date: string; type: string }>;
+  work: { visits: number; steps: number; tickets: number };
+}
 export interface AdminDepartmentItem {
+  archivedAt?: string | null;
   id: string;
   code: string;
   name: string;
@@ -53,11 +63,13 @@ export interface AdminDepartmentItem {
 export interface AdminScheduleItem {
   id: string;
   doctorId: string;
-  doctorName: string;
-  doctorEmail: string;
+  doctorName?: string;
+  doctorEmail?: string;
   departmentId: string;
-  departmentCode: string;
-  departmentName: string;
+  departmentCode?: string;
+  departmentName?: string;
+  doctor?: { name: string; email: string };
+  department?: { code: string; name: string };
   shiftDate: string;
   shiftType: string;
   maxQuota: number;
@@ -204,6 +216,10 @@ export const adminService = {
       name?: string;
       phone?: string;
       role?: string;
+      expectedRole?: string;
+      roleChangeReason?: string;
+      confirmAdminGrant?: boolean;
+      handoverConfirmed?: boolean;
       nationalId?: string;
       gender?: string;
       isActive?: boolean;
@@ -225,6 +241,20 @@ export const adminService = {
   getDepartments: () =>
     http.get<AdminDepartmentItem[]>(path("admin/departments")).then((r) => r.data),
 
+  getArchivedDepartments: () =>
+    http
+      .get<AdminDepartmentItem[]>(path("admin/departments"), { params: { archived: true } })
+      .then((r) => {
+        if (r.data.some((room) => !room.archivedAt || room.isActive)) {
+          throw new Error(
+            "Máy chủ trả về danh sách phòng lưu trữ không hợp lệ. Vui lòng tải lại hoặc kiểm tra phiên bản backend."
+          );
+        }
+        return r.data;
+      }),
+  restoreDepartment: (id: string) =>
+    http.post<AdminDepartmentItem>(path(`admin/departments/${id}/restore`)).then((r) => r.data),
+
   createDepartment: (payload: {
     code: string;
     name: string;
@@ -233,6 +263,15 @@ export const adminService = {
     avgServiceTimeMin?: number;
     maxQuotaPerSlot?: number;
   }) => http.post<AdminDepartmentItem>(path("admin/departments"), payload).then((r) => r.data),
+
+  checkDepartmentClosure: (id: string) =>
+    http
+      .get<DepartmentClosureCheck>(path(`admin/departments/${id}/closure-check`))
+      .then((r) => r.data),
+  deleteDepartment: (id: string) =>
+    http
+      .delete<{ message: string; id: string }>(path(`admin/departments/${id}`))
+      .then((r) => r.data),
 
   updateDepartment: (
     id: string,

@@ -1,21 +1,58 @@
 "use client";
+import { roomTypeLabel } from "@/lib/constants/room-types";
 
-import { useCallback, useState } from "react";
-import { Button, DatePicker, Progress, Radio, Spin, Table, Tag, Typography, message } from "antd";
+import { useAdminMutation, useAdminSessionState } from "@/hooks/use-admin-interaction";
+import { adminErrorText } from "@/lib/admin-error";
+import { useCallback } from "react";
+import {
+  Button,
+  DatePicker,
+  Progress,
+  Radio,
+  Spin,
+  Table,
+  Tag,
+  Typography,
+  App,
+  Alert,
+} from "antd";
 import type { ColumnsType } from "antd/es/table";
 import dayjs from "dayjs";
-import { adminActions, useAdminData, type DepartmentReportItem } from "@/hooks/use-admin";
+import {
+  ADMIN_LIST_PAGINATION,
+  adminActions,
+  useAdminData,
+  type DepartmentReportItem,
+} from "@/hooks/use-admin";
+import { AdminLoadError } from "./admin-load-error";
 import styles from "./admin-workspace.module.css";
 
 const { Title } = Typography;
 const { RangePicker } = DatePicker;
 
-export function AdminAnalyticsSection() {
-  const [rangeType, setRangeType] = useState<"7d" | "30d" | "all" | "custom">("30d");
-  const [startDate, setStartDate] = useState<string | undefined>(
-    dayjs().subtract(30, "day").format("YYYY-MM-DD")
+function reportToday() {
+  return dayjs(
+    new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date())
   );
-  const [endDate, setEndDate] = useState<string | undefined>(dayjs().format("YYYY-MM-DD"));
+}
+
+export function AdminAnalyticsSection() {
+  const { message } = App.useApp();
+  const [reportPage, setReportPage] = useAdminSessionState("analytics.page", 1);
+  const { pending, guard } = useAdminMutation();
+  const [rangeIncomplete, setRangeIncomplete] = useAdminSessionState("analytics.incomplete", false);
+  const [rangeType, setRangeType] = useAdminSessionState<"7d" | "30d" | "all" | "custom">(
+    "analytics.range",
+    "30d"
+  );
+  const [startDate, setStartDate] = useAdminSessionState<string | undefined>(
+    "analytics.start",
+    reportToday().subtract(29, "day").format("YYYY-MM-DD")
+  );
+  const [endDate, setEndDate] = useAdminSessionState<string | undefined>(
+    "analytics.end",
+    reportToday().format("YYYY-MM-DD")
+  );
 
   const loadData = useCallback(async () => {
     const params = { startDate, endDate };
@@ -28,23 +65,30 @@ export function AdminAnalyticsSection() {
     return { summary, departments, eta, triage };
   }, [startDate, endDate]);
 
-  const { data, loading, refresh } = useAdminData(loadData, 30_000);
+  const { data, loading, error, refresh } = useAdminData(
+    loadData,
+    30_000,
+    JSON.stringify([startDate, endDate])
+  );
 
   const handleRangeChange = (type: "7d" | "30d" | "all") => {
     setRangeType(type);
+    setReportPage(1);
+    setRangeIncomplete(false);
     if (type === "7d") {
-      setStartDate(dayjs().subtract(7, "day").format("YYYY-MM-DD"));
-      setEndDate(dayjs().format("YYYY-MM-DD"));
+      setStartDate(reportToday().subtract(6, "day").format("YYYY-MM-DD"));
+      setEndDate(reportToday().format("YYYY-MM-DD"));
     } else if (type === "30d") {
-      setStartDate(dayjs().subtract(30, "day").format("YYYY-MM-DD"));
-      setEndDate(dayjs().format("YYYY-MM-DD"));
+      setStartDate(reportToday().subtract(29, "day").format("YYYY-MM-DD"));
+      setEndDate(reportToday().format("YYYY-MM-DD"));
     } else {
       setStartDate(undefined);
       setEndDate(undefined);
     }
   };
 
-  const handleExportCsv = async () => {
+  const handleExportCsv = guard(async () => {
+    if (rangeIncomplete) return;
     try {
       message.loading({ content: "Đang tạo báo cáo CSV/Excel...", key: "export" });
       const csv = await adminActions.exportReportCsv({ startDate, endDate });
@@ -61,10 +105,13 @@ export function AdminAnalyticsSection() {
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
       message.success({ content: "Xuất dữ liệu báo cáo thành công!", key: "export" });
-    } catch {
-      message.error({ content: "Lỗi khi xuất file báo cáo.", key: "export" });
+    } catch (error) {
+      message.error({
+        content: adminErrorText(error, "Lỗi khi xuất file báo cáo."),
+        key: "export",
+      });
     }
-  };
+  });
 
   const departmentColumns: ColumnsType<DepartmentReportItem> = [
     {
@@ -78,6 +125,7 @@ export function AdminAnalyticsSection() {
       title: "Khoa / Phòng khám",
       dataIndex: "name",
       key: "name",
+      width: 240,
       render: (name: string, row) => (
         <div>
           <div style={{ fontWeight: 600 }}>{name}</div>
@@ -91,19 +139,14 @@ export function AdminAnalyticsSection() {
       key: "roomType",
       width: 160,
       render: (type: string) => {
-        const labels: Record<string, string> = {
-          CONSULTATION: "Phòng khám",
-          PARACLINICAL: "Cận lâm sàng",
-          EMERGENCY: "Cấp cứu",
-          RECEPTION: "Tiếp đón",
-        };
-        return <Tag>{labels[type] || type}</Tag>;
+        return <Tag>{roomTypeLabel(type)}</Tag>;
       },
     },
     {
       title: "Lượt tiếp nhận ban đầu",
       dataIndex: "totalInitialVisits",
       key: "totalInitialVisits",
+      width: 130,
       align: "center",
       sorter: (a, b) => a.totalInitialVisits - b.totalInitialVisits,
     },
@@ -111,6 +154,7 @@ export function AdminAnalyticsSection() {
       title: "Lượt điều phối hiện tại",
       dataIndex: "totalCurrentVisits",
       key: "totalCurrentVisits",
+      width: 130,
       align: "center",
       sorter: (a, b) => a.totalCurrentVisits - b.totalCurrentVisits,
     },
@@ -118,6 +162,7 @@ export function AdminAnalyticsSection() {
       title: "Đã hoàn tất",
       dataIndex: "completedVisits",
       key: "completedVisits",
+      width: 130,
       align: "center",
       sorter: (a, b) => a.completedVisits - b.completedVisits,
       render: (completed: number, row) => (
@@ -132,6 +177,7 @@ export function AdminAnalyticsSection() {
       title: "Thời gian phục vụ TB",
       dataIndex: "avgServiceTimeMin",
       key: "avgServiceTimeMin",
+      width: 140,
       align: "center",
       render: (min: number) => `${min} phút`,
     },
@@ -144,18 +190,22 @@ export function AdminAnalyticsSection() {
 
   return (
     <>
-      <div className={styles.breadcrumb}>Quản trị hệ thống › Báo cáo & Phân tích hiệu suất</div>
       <div className={styles.pageHeading}>
         <div>
-          <h1>Báo Cáo & Phân Tích Vận Hành</h1>
+          <h1>Báo cáo và phân tích vận hành</h1>
           <p>
             Đo lường sai số thuật toán ETA, thống kê lưu lượng khoa phòng và phân tầng cấp cứu lâm
             sàng.
           </p>
         </div>
         <div className={styles.quickActions}>
-          <Button type="primary" onClick={handleExportCsv}>
-            Xuất Báo Cáo (CSV/Excel)
+          <Button
+            type="primary"
+            loading={pending}
+            disabled={pending || rangeIncomplete}
+            onClick={handleExportCsv}
+          >
+            Xuất báo cáo (CSV/Excel)
           </Button>
           <Button onClick={() => void refresh()}>Làm mới</Button>
         </div>
@@ -171,6 +221,7 @@ export function AdminAnalyticsSection() {
                 handleRangeChange(e.target.value);
               } else {
                 setRangeType("custom");
+                setRangeIncomplete(!startDate || !endDate);
               }
             }}
             buttonStyle="solid"
@@ -184,51 +235,63 @@ export function AdminAnalyticsSection() {
           {rangeType === "custom" && (
             <RangePicker
               format="DD/MM/YYYY"
+              value={
+                !rangeIncomplete && startDate && endDate ? [dayjs(startDate), dayjs(endDate)] : null
+              }
               onChange={(dates) => {
-                if (dates && dates[0] && dates[1]) {
-                  setStartDate(dates[0].format("YYYY-MM-DD"));
-                  setEndDate(dates[1].format("YYYY-MM-DD"));
+                if (!dates?.[0] || !dates?.[1]) {
+                  setRangeIncomplete(true);
+                  return;
                 }
+                setRangeIncomplete(false);
+                setReportPage(1);
+                setStartDate(dates?.[0]?.format("YYYY-MM-DD"));
+                setEndDate(dates?.[1]?.format("YYYY-MM-DD"));
               }}
             />
           )}
         </div>
       </div>
 
+      {rangeIncomplete && (
+        <Alert
+          type="info"
+          showIcon
+          title="Chọn đầy đủ ngày bắt đầu và kết thúc"
+          description="Báo cáo đang giữ khoảng thời gian đã áp dụng trước đó. Xuất báo cáo được tạm khóa đến khi bạn chọn đủ ngày."
+        />
+      )}
+      <AdminLoadError error={error} refresh={refresh} />
       {loading && !data ? (
         <div style={{ textAlign: "center", padding: "60px 0" }}>
           <Spin size="large" />
         </div>
-      ) : (
+      ) : data ? (
         <>
           {/* 1. TOP KPI SUMMARY */}
           <div className={styles.statsGrid}>
-            <div className={styles.statCard}>
+            <div className={styles.statCard} data-tone="cyan">
               <span className={styles.statTitle}>Tổng lượt khám tiếp nhận</span>
               <span className={styles.statValue}>{summary?.totalVisits || 0}</span>
               <span className={styles.statDesc}>
                 {summary?.uniquePatients || 0} bệnh nhân duy nhất
               </span>
             </div>
-            <div className={styles.statCard}>
+            <div className={styles.statCard} data-tone="red">
               <span className={styles.statTitle}>Ca Cấp Cứu STAT</span>
-              <span className={styles.statValue} style={{ color: "#dc2626" }}>
-                {summary?.statEmergencyCount || 0}
-              </span>
+              <span className={styles.statValue}>{summary?.statEmergencyCount || 0}</span>
               <span className={styles.statDesc}>Tỷ lệ cấp cứu: {summary?.emergencyRate || 0}%</span>
             </div>
-            <div className={styles.statCard}>
+            <div className={styles.statCard} data-tone="blue">
               <span className={styles.statTitle}>Sai số ETA trung bình (MAE)</span>
-              <span className={styles.statValue} style={{ color: "#2563eb" }}>
+              <span className={styles.statValue}>
                 {eta?.maeMinutes ? `${eta.maeMinutes}m` : "0m"}
               </span>
               <span className={styles.statDesc}>{evaluatedCount} lượt dự báo hoàn tất thực tế</span>
             </div>
-            <div className={styles.statCard}>
+            <div className={styles.statCard} data-tone="green">
               <span className={styles.statTitle}>Dự báo chuẩn (±3 phút)</span>
-              <span className={styles.statValue} style={{ color: "#059669" }}>
-                {eta?.within3MinRate || 0}%
-              </span>
+              <span className={styles.statValue}>{eta?.within3MinRate || 0}%</span>
               <span className={styles.statDesc}>
                 Đạt chuẩn ±5 phút: {eta?.within5MinRate || 0}%
               </span>
@@ -237,7 +300,11 @@ export function AdminAnalyticsSection() {
 
           {/* 2. ETA PERFORMANCE CARD */}
           <div className={styles.tableCard}>
-            <Title level={4} style={{ marginTop: 0, marginBottom: 4 }}>
+            <Title
+              level={2}
+              className={styles.sectionTitle}
+              style={{ marginTop: 0, marginBottom: 4 }}
+            >
               Đánh Giá Hiệu Suất Thuật Toán Dự Báo ETA Sảnh (Queue Engine)
             </Title>
             <p style={{ color: "#64748b", fontSize: 13, marginBottom: 16 }}>
@@ -387,7 +454,11 @@ export function AdminAnalyticsSection() {
 
           {/* 3. CLINICAL TRIAGE RISK & STAT PREVALENCE */}
           <div className={styles.tableCard}>
-            <Title level={4} style={{ marginTop: 0, marginBottom: 4 }}>
+            <Title
+              level={2}
+              className={styles.sectionTitle}
+              style={{ marginTop: 0, marginBottom: 4 }}
+            >
               Phân Tầng Nguy Cơ Lâm Sàng (NEWS2 Score & Cờ Đỏ Cấp Cứu)
             </Title>
             <p style={{ color: "#64748b", fontSize: 13, marginBottom: 16 }}>
@@ -466,7 +537,7 @@ export function AdminAnalyticsSection() {
                       </Tag>
                     ))}
                     {Object.keys(triage?.redFlags.reasons || {}).length === 0 && (
-                      <span style={{ fontSize: 13, color: "#94a3b8" }}>
+                      <span style={{ fontSize: 13, color: "var(--admin-muted)" }}>
                         Không có ca cấp cứu cờ đỏ trong kỳ
                       </span>
                     )}
@@ -478,19 +549,40 @@ export function AdminAnalyticsSection() {
 
           {/* 4. DEPARTMENT BREAKDOWN TABLE */}
           <div className={styles.tableCard}>
-            <Title level={4} style={{ marginTop: 0, marginBottom: 16 }}>
-              Lưu Lượng & Tỷ Lệ Hoàn Tất Theo Khoa / Phòng Khám
+            <Title
+              level={2}
+              className={styles.sectionTitle}
+              style={{ marginTop: 0, marginBottom: 16 }}
+            >
+              Lưu lượng và tỷ lệ hoàn tất theo khoa / phòng khám
             </Title>
+            <p className={styles.tableHint}>Cuộn ngang để xem đầy đủ các cột.</p>
             <Table
+              key={`${startDate ?? ""}:${endDate ?? ""}`}
+              scroll={{ x: 980 }}
+              tableLayout="fixed"
+              locale={{ emptyText: "Không có dữ liệu khoa/phòng trong khoảng ngày này." }}
               dataSource={data?.departments || []}
               columns={departmentColumns}
               rowKey="id"
-              pagination={false}
+              pagination={{
+                ...ADMIN_LIST_PAGINATION,
+                current: data?.departments
+                  ? Math.min(
+                      reportPage,
+                      Math.max(
+                        1,
+                        Math.ceil(data.departments.length / ADMIN_LIST_PAGINATION.pageSize)
+                      )
+                    )
+                  : reportPage,
+                onChange: setReportPage,
+              }}
               bordered
             />
           </div>
         </>
-      )}
+      ) : null}
     </>
   );
 }

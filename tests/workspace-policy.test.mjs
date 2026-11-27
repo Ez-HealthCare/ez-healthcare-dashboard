@@ -14,14 +14,14 @@ import {
   workspaceForRole,
 } from "../lib/constants/workspaces.ts";
 
-test("five workspaces use an explicit deny-by-default role matrix", () => {
+test("six workspaces use an explicit deny-by-default role matrix", () => {
   const roles = {
     PATIENT: "patient",
     NURSE: "nurse",
     RECEPTIONIST: "receptionist",
     DOCTOR: "doctor",
     ADMIN: "admin",
-    LAB_TECHNICIAN: undefined,
+    LAB_TECHNICIAN: "lab",
     EMERGENCY_STAFF: undefined,
   };
   assert.deepEqual(Object.keys(WORKSPACES), [
@@ -30,6 +30,7 @@ test("five workspaces use an explicit deny-by-default role matrix", () => {
     "nurse",
     "doctor",
     "admin",
+    "lab",
   ]);
   for (const [role, expected] of Object.entries(roles)) {
     assert.equal(workspaceForRole(role), expected);
@@ -58,11 +59,11 @@ test("navigation defines visible sections with explicit Doctor legacy aliases", 
     assert.equal(isWorkspace(workspace), false);
   assert.deepEqual(
     WORKSPACES.receptionist.navigation.map(([key]) => key),
-    ["", "queue", "appointments", "requests", "records"]
+    ["", "records"]
   );
   assert.deepEqual(
     WORKSPACES.nurse.navigation.map(([key]) => key),
-    ["", "queue", "history", "records"]
+    ["", "history", "records"]
   );
   assert.deepEqual(WORKSPACES.doctor.navigation, [
     ["", "Bàn khám"],

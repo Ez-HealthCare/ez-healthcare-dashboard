@@ -12,6 +12,37 @@ export type VisitStatus =
   | "EMERGENCY_DISPATCHED"
   | "CANCELLED";
 
+export interface SymptomDeclaration {
+  chiefComplaint: string;
+  symptomCodes: string[];
+  noCurrentSymptoms: boolean;
+  symptomOnset?: string;
+  symptomDuration?: string;
+  symptomSeverity?: string;
+  patientNote?: string;
+  completed: boolean;
+  revision: number;
+  savedAt?: string;
+  recordedBy?: string;
+}
+export interface VisitSymptoms {
+  visitId: string;
+  patientDeclaration: SymptomDeclaration | null;
+  nurseDeclaration?: SymptomDeclaration | null;
+  triageStartedAt: string | null;
+  patientEditable: boolean;
+  nurseEditable: boolean;
+}
+export interface TriageRecommendation {
+  status: "RECOMMENDED" | "REVIEW_REQUIRED" | "INSUFFICIENT_DATA";
+  recommendedDepartment: { code: string; name: string } | null;
+  candidates: Array<{ code: string; name: string }>;
+  evidence: Array<{ symptomCode: string; symptomName: string; departmentCode: string }>;
+  missingInformation: string[];
+  message: string;
+  revision: number;
+  source: string;
+}
 export interface CurrentVisit {
   stageEta?: {
     station: "triage" | "clinic";
@@ -81,7 +112,17 @@ export type ReceptionRequestDraft = Omit<
 >;
 
 export interface ReceptionVisit {
+  intakeCompletedAt?: string | null;
+  triageNurseId?: string;
+  historyUnfinished?: boolean;
+  historyLabel?: string;
+  vital?: Partial<IntakeInput> | null;
+  intakeNeedsCompletion?: boolean;
+  triageStartedAt?: string | null;
+  patientDeclaration?: SymptomDeclaration | null;
+  nurseDeclaration?: SymptomDeclaration | null;
   canStartTriage?: boolean;
+  triageNeedsArrivalConfirmation?: boolean;
   triageArrival?: "travelling" | "waiting" | "in-service";
   visitId: string;
   hallTicketNumber: string;
@@ -205,6 +246,9 @@ export interface NotificationPage {
 }
 
 export interface IntakeInput {
+  declarationRevision?: number;
+  symptomCodes?: string[];
+  noCurrentSymptoms?: boolean;
   chiefComplaint: string;
   bloodPressureSystolic: number;
   bloodPressureDiastolic: number;

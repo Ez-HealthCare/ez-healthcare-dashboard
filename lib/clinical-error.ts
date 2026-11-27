@@ -1,6 +1,12 @@
 import { HttpError } from "./api/http";
 
 const messages: Record<string, string> = {
+  VISIT_DAY_CLOSED:
+    "Ca thuộc ngày trước đã được lưu vào lịch sử. Không tiếp tục xử lý trong hàng đợi hôm nay.",
+  INTAKE_INCOMPLETE:
+    "Cần hoàn tất triệu chứng và nhập đủ sáu chỉ số sinh hiệu trước khi phân phòng.",
+  ROOM_NOT_ASSIGNABLE:
+    "Phòng đã chọn không tiếp nhận phân phòng khám thường. Chọn phòng khám phù hợp; phòng cấp cứu dùng luồng xử lý riêng.",
   ROOM_BUSY:
     "Phòng đang khám một bệnh nhân. Hãy hoàn tất hoặc chuyển bước lượt hiện tại trước khi gọi hay tiếp nhận lượt khác.",
   ROOM_SCHEDULE_CONFLICT:

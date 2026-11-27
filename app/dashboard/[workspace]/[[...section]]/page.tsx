@@ -20,6 +20,7 @@ export default async function WorkspacePage({
   const { workspace, section = [] } = await params;
   if (!isWorkspace(workspace) || workspace === "patient") notFound();
   const tab = section.join("/");
+  if (workspace === "nurse" && tab === "queue") redirect(ROUTES.NURSE);
   if (!isWorkspaceSection(workspace, tab)) notFound();
   const access = await getWorkspaceAccess(workspace);
   if (access === "unauthenticated") redirect(ROUTES.LOGIN);

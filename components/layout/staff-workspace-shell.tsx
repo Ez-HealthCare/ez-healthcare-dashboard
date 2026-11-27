@@ -2,7 +2,7 @@
 
 import { STAFF_THEME } from "@/lib/constants/theme";
 import Link from "next/link";
-import { ConfigProvider, Drawer, Popover } from "antd";
+import { Button, ConfigProvider, Drawer, Popover } from "antd";
 import { LogoutButton } from "@/components/auth/auth-gate";
 import { useIdentity } from "@/hooks/use-auth-session";
 import { clinicalActions, useClinicalData } from "@/hooks/use-clinical";
@@ -11,6 +11,7 @@ import Image from "next/image";
 import { useState, type ReactNode } from "react";
 import { StaffNotifications } from "./staff-notifications";
 import styles from "./staff-workspace-shell.module.css";
+import adminStyles from "./admin-shell.module.css";
 
 export function StaffWorkspaceShell({
   workspace,
@@ -18,12 +19,14 @@ export function StaffWorkspaceShell({
   children,
   stationLabel,
 }: {
-  workspace: "nurse" | "receptionist" | "doctor" | "admin";
+  workspace: "nurse" | "receptionist" | "doctor" | "admin" | "lab";
   section: string;
   children: ReactNode;
   stationLabel?: string;
 }) {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const isAdmin = workspace === "admin";
   const config = WORKSPACES[workspace];
   const station =
     stationLabel ||
@@ -41,14 +44,55 @@ export function StaffWorkspaceShell({
   );
   const unread = (notifications.data || []).filter((item) => !item.readAt).length;
   const name = user.name || user.email;
+  const navigation = (
+    <nav
+      className={isAdmin ? adminStyles.navigation : styles.navigation}
+      aria-label={`Điều hướng ${config.label}`}
+    >
+      {config.navigation.map(([key, label]) => (
+        <Link
+          key={key}
+          href={config.path + (key ? "/" + key : "")}
+          onClick={isAdmin ? () => setMenuOpen(false) : undefined}
+          aria-current={section === key ? "page" : undefined}
+        >
+          {workspace === "receptionist" && key === "" ? "Bàn tiếp nhận" : label}
+        </Link>
+      ))}
+    </nav>
+  );
   return (
-    <ConfigProvider theme={STAFF_THEME}>
-      <div className={styles.workspace} data-workspace="staff" data-role={workspace}>
+    <ConfigProvider
+      theme={
+        isAdmin
+          ? {
+              token: {
+                ...STAFF_THEME.token,
+                colorPrimary: "#08758a",
+                colorText: "#152b46",
+                colorTextSecondary: "#50647b",
+                fontFamily: "var(--font-body)",
+              },
+            }
+          : STAFF_THEME
+      }
+    >
+      <div
+        className={isAdmin ? `${styles.workspace} ${adminStyles.workspace}` : styles.workspace}
+        data-workspace="staff"
+        data-role={workspace}
+      >
         <a className={styles.skip} href="#workspace-content">
           Bỏ qua điều hướng
         </a>
-        <header className={styles.header}>
-          <div className={styles.headerInner} data-layout="container" data-part="header">
+        <header className={isAdmin ? `${styles.header} ${adminStyles.sidebar}` : styles.header}>
+          <div
+            className={
+              isAdmin ? `${styles.headerInner} ${adminStyles.sidebarInner}` : styles.headerInner
+            }
+            data-layout="container"
+            data-part="header"
+          >
             <Link
               className={styles.brand}
               href={config.path}
@@ -61,26 +105,44 @@ export function StaffWorkspaceShell({
                 MediRoute<small>EMR PORTAL</small>
               </span>
             </Link>
-            <nav className={styles.navigation} aria-label={`Điều hướng ${config.label}`}>
-              {config.navigation.map(([key, label]) => (
-                <Link
-                  key={key}
-                  href={config.path + (key ? "/" + key : "")}
-                  aria-current={section === key ? "page" : undefined}
+            {isAdmin ? (
+              <>
+                <div className={adminStyles.desktopNavigation}>{navigation}</div>
+                <Button
+                  className={adminStyles.menuButton}
+                  aria-haspopup="dialog"
+                  onClick={() => setMenuOpen(true)}
                 >
-                  {workspace === "receptionist" && key === "" ? "Bàn tiếp nhận" : label}
-                </Link>
-              ))}
-            </nav>
-            <div className={styles.headerActions}>
-              <span className={styles.roomPill}>
-                <i />
-                <span className={styles.stationText} title={station}>
-                  {station}
+                  Menu
+                </Button>
+                <Drawer
+                  title="Điều hướng quản trị"
+                  placement="left"
+                  open={menuOpen}
+                  onClose={() => setMenuOpen(false)}
+                  size="min(300px, 100vw)"
+                >
+                  {menuOpen && navigation}
+                </Drawer>
+              </>
+            ) : (
+              navigation
+            )}
+            <div
+              className={
+                isAdmin ? `${styles.headerActions} ${adminStyles.actions}` : styles.headerActions
+              }
+            >
+              {!isAdmin && (
+                <span className={styles.roomPill}>
+                  <i />
+                  <span className={styles.stationText} title={station}>
+                    {station}
+                  </span>
+                  <span>·</span>
+                  <strong>Hoạt động</strong>
                 </span>
-                <span>·</span>
-                <strong>Hoạt động</strong>
-              </span>
+              )}
               <button
                 className={styles.notificationButton}
                 aria-label={`Thông báo${unread ? `, ${unread} chưa đọc` : ""}`}
@@ -110,7 +172,7 @@ export function StaffWorkspaceShell({
               </Drawer>
               <Popover
                 trigger="click"
-                placement="bottomRight"
+                placement={isAdmin ? "topLeft" : "bottomRight"}
                 content={
                   <div className={styles.account}>
                     <strong>{name}</strong>
@@ -134,13 +196,13 @@ export function StaffWorkspaceShell({
         </header>
         <main
           id="workspace-content"
-          className={styles.main}
+          className={isAdmin ? `${styles.main} ${adminStyles.main}` : styles.main}
           data-layout="container"
           data-part="main"
         >
           {children}
         </main>
-        <footer className={styles.footer}>
+        <footer className={isAdmin ? `${styles.footer} ${adminStyles.footer}` : styles.footer}>
           <div className={styles.footerInner} data-layout="container" data-part="footer">
             <span>
               © {new Date().getFullYear()} MediRoute EMR · {config.label} · {station}

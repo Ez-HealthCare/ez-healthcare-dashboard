@@ -17,13 +17,13 @@ import styles from "./patient-dashboard.module.css";
 import { useReceptionLive } from "@/hooks/use-reception-live";
 import { PatientVisitFlow } from "./patient-journey";
 import { PatientProfilePage } from "./patient-profile";
-import { ReceptionRequestFormPage } from "./reception-request-form";
+import { VisitDeclaration } from "./visit-declaration";
 
 export function PatientDashboard({ tab }: { tab: string }) {
   const user = useIdentity();
   const visit = useClinicalData(clinicalActions.currentVisit, 5_000, true);
   useReceptionLive(user.role === "PATIENT", visit.refresh);
-  const receptionRequest = useClinicalData(clinicalActions.currentReceptionRequest, 8_000);
+
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const accountTrigger = useRef<HTMLButtonElement>(null);
@@ -185,7 +185,16 @@ export function PatientDashboard({ tab }: { tab: string }) {
             </div>
           )}
           {tab === "reception-request" ? (
-            <ReceptionRequestFormPage />
+            <Alert
+              type="info"
+              showIcon
+              title="Lấy số tại viện"
+              description={
+                <Link href={ROUTES.PATIENT}>
+                  Về Trang chủ để lấy số và khai triệu chứng theo lượt khám.
+                </Link>
+              }
+            />
           ) : tab === "profile" ? (
             <PatientProfilePage />
           ) : tab === "visits" || tab === "records" ? (
@@ -202,18 +211,19 @@ export function PatientDashboard({ tab }: { tab: string }) {
                 />
               )}
               <PatientVisitFlow
-                key={visit.data?.visitId || "no-visit"}
+                key={`flow:${visit.data?.visitId || "no-visit"}`}
                 visit={visit.data}
                 loading={visit.loading}
                 error={visit.error}
-                requestStatus={receptionRequest.data?.status}
-                requestLoading={receptionRequest.loading}
-                requestError={receptionRequest.error}
-                onRefresh={async () => {
-                  await Promise.all([visit.refresh(), receptionRequest.refresh()]);
-                }}
+                onRefresh={visit.refresh}
                 patientName={name}
               />
+              {visit.data && (
+                <VisitDeclaration
+                  key={`declaration:${visit.data.visitId}`}
+                  visitId={visit.data.visitId}
+                />
+              )}
               <section className={styles.quickLinks} aria-label="Truy cập nhanh">
                 <Link href={`${ROUTES.PATIENT}/visits`}>
                   <span className={styles.quickIcon}>

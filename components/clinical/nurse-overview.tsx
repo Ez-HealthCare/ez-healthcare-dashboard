@@ -31,7 +31,15 @@ export function PatientIdentity({ visit }: { visit: ReceptionVisit }) {
       <div className={styles.ticket}>
         <small>Số tiếp nhận</small>
         <strong>{visit.hallTicketNumber}</strong>
-        <small>{visit.intakeCompleted ? "Đã sàng lọc" : "Chờ sàng lọc"}</small>
+        <small>
+          {visit.status === "CLINIC_WAITING"
+            ? "Đã bàn giao"
+            : visit.intakeCompleted
+              ? "Chờ phân phòng"
+              : visit.intakeNeedsCompletion
+                ? "Cần hoàn tất sàng lọc"
+                : "Chờ sàng lọc"}
+        </small>
       </div>
     </div>
   );
@@ -119,17 +127,19 @@ export function NurseOverview({
       ? "Tra cứu hồ sơ"
       : section === "queue"
         ? "Hàng đợi sàng lọc"
-        : "Bàn làm việc sàng lọc - Phòng 102";
+        : "Bàn làm việc điều dưỡng";
   const actions = (row: ReceptionVisit) =>
     row.status === "EMERGENCY_DISPATCHED" ? (
       <Tag color="red">Đã chuyển cấp cứu · Không phân phòng khám thường</Tag>
     ) : (
       <div className={styles.actions}>
-        <Button type="primary" loading={busy} onClick={() => onOpen(row)}>
-          Mở phiếu sàng lọc
-        </Button>
+        {!row.intakeCompleted && (
+          <Button type="primary" loading={busy} onClick={() => onOpen(row)}>
+            {row.intakeNeedsCompletion ? "Hoàn tất sàng lọc" : "Mở phiếu sàng lọc"}
+          </Button>
+        )}
         <Button disabled={!row.intakeCompleted} onClick={() => onAssign(row)}>
-          Bàn giao & phân phòng
+          Tiếp tục phân phòng
         </Button>
         {row.clinicTicketNumber && (
           <Button
@@ -167,12 +177,14 @@ export function NurseOverview({
               {row.isPriority && <Tag color="gold">{row.priorityReason || "Ưu tiên"}</Tag>}
               <Tag color={row.intakeCompleted ? "cyan" : undefined}>
                 {row.intakeCompleted
-                  ? "Đã đo sinh hiệu"
-                  : row.triageArrival === "travelling"
-                    ? "Đang di chuyển"
-                    : row.triageArrival === "in-service"
-                      ? "Đang sàng lọc"
-                      : "Chờ sàng lọc"}
+                  ? "Chờ phân phòng"
+                  : row.intakeNeedsCompletion
+                    ? "Cần hoàn tất sàng lọc"
+                    : row.triageArrival === "travelling"
+                      ? "Đang di chuyển"
+                      : row.triageArrival === "in-service"
+                        ? "Đang sàng lọc"
+                        : "Chờ sàng lọc"}
               </Tag>
             </div>
             <p>{row.chiefComplaint || "Chưa ghi nhận lý do khám"}</p>
@@ -184,11 +196,16 @@ export function NurseOverview({
                 type={row.visitId === active?.visitId ? "primary" : "default"}
                 onClick={() => {
                   setActiveId(row.visitId);
-                  onOpen(row);
+                  if (row.intakeCompleted) onAssign(row);
+                  else onOpen(row);
                 }}
                 disabled={row.status === "EMERGENCY_DISPATCHED" || busy}
               >
-                Mở phiếu sàng lọc →
+                {row.intakeCompleted
+                  ? "Tiếp tục phân phòng →"
+                  : row.intakeNeedsCompletion
+                    ? "Hoàn tất sàng lọc →"
+                    : "Mở phiếu sàng lọc →"}
               </Button>
             )}
           </article>
@@ -220,7 +237,7 @@ export function NurseOverview({
           ["all", "Tất cả"],
           ["waiting", "Đang chờ"],
           ["priority", "Ưu tiên"],
-          ["done", "Đã đo"],
+          ["done", "Chờ phân phòng"],
         ].map(([key, label]) => (
           <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>
             {label}
@@ -254,7 +271,7 @@ export function NurseOverview({
           {[
             ["Đang chờ", pending.length, "bệnh nhân", "waiting"],
             [
-              "Đã đo sinh hiệu",
+              "Chờ phân phòng",
               rows.filter((row) => row.intakeCompleted).length,
               "bệnh nhân",
               "done",
@@ -306,12 +323,14 @@ export function NurseOverview({
                 <div className={styles.card}>
                   <div className={styles.cardHeading}>
                     <span className={styles.eyebrow}>Bệnh nhân đang chọn</span>
-                    <span className={styles.pill}>Phòng 102</span>
+                    <span className={styles.pill}>Đang chọn</span>
                   </div>
                   <PatientIdentity visit={active} />
                   <p className={styles.muted}>
                     Tiếp nhận: {formatDateTime(active.createdAt)} ·{" "}
-                    {active.intakeCompleted ? "Đã ghi nhận sinh hiệu" : "Chưa ghi nhận sinh hiệu"}
+                    {active.intakeCompleted
+                      ? "Đã lưu sàng lọc · Chờ phân phòng"
+                      : "Chưa hoàn tất sàng lọc"}
                   </p>
                 </div>
                 <div className={styles.card}>
@@ -319,11 +338,11 @@ export function NurseOverview({
                     <NurseIcon name="43-310-imgContainer" width={20} height={15} />
                     Dấu hiệu sinh tồn ban đầu
                   </h2>
-                  <VitalSummary values={intakes[active.visitId]} />
+                  <VitalSummary values={active.vital ?? intakes[active.visitId]} />
                   <p className={styles.muted}>
                     {intakes[active.visitId]?.notes ||
                       (active.intakeCompleted
-                        ? "Sinh hiệu đã lưu trên hệ thống. Mở phiếu để ghi nhận số đo mới."
+                        ? "Sinh hiệu đã lưu. Tiếp tục chọn phòng để hoàn tất bàn giao."
                         : "Chưa nhập số đo. Mở phiếu sàng lọc để bắt đầu.")}
                   </p>
                 </div>
@@ -368,7 +387,7 @@ export function NurseOverview({
         <aside className={styles.stack}>
           <div className={styles.card}>
             <div className={styles.cardHeading}>
-              <h2>Phòng sàng lọc 102</h2>
+              <h2>Khu sàng lọc</h2>
               <span className={styles.pill}>Điều dưỡng</span>
             </div>
             <div className={styles.soft}>

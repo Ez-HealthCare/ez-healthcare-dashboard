@@ -1,0 +1,49 @@
+{
+  "date": "2026-11-25",
+  "ok": true,
+  "pages": 6,
+  "viewports": [
+    {
+      "width": 1440,
+      "height": 900
+    },
+    {
+      "width": 390,
+      "height": 844
+    },
+    {
+      "width": 768,
+      "height": 1024
+    }
+  ],
+  "modalExtraViewports": [
+    {
+      "width": 1366,
+      "height": 768
+    },
+    {
+      "width": 390,
+      "height": 600
+    }
+  ],
+  "states": ["normal", "long names", "loading", "empty", "error"],
+  "mockWrites": 2,
+  "fixtureRequests": 294,
+  "realDatabaseWrites": 0,
+  "unitTests": {
+    "passed": 62
+  },
+  "workspaceTests": {
+    "passed": 4,
+    "skipped": 1
+  },
+  "typecheck": "passed",
+  "eslint": "passed",
+  "prettier": "passed",
+  "build": {
+    "exitCode": 0,
+    "existingWarning": "Next.js security advisory emitted by build environment"
+  },
+  "prototypeBranch": "prototype/admin-interactions-20261125",
+  "prototypeCommit": "2fa5307dc9f2f9bbb6abc739b4e55c3090f698e2"
+}

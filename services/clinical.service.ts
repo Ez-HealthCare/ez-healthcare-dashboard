@@ -1,3 +1,5 @@
+import type { LabWorkItem, LabResultInput, LabSubmitResponse } from "@/lib/types/lab";
+import type { VisitSymptoms, SymptomDeclaration, TriageRecommendation } from "@/lib/types/clinical";
 import { http } from "@/lib/api/http";
 import type { ReceptionRecordsPage } from "@/lib/types/reception";
 import type {
@@ -76,6 +78,16 @@ export const clinicalService = {
         path("visits/" + visitId + "/report-return")
       )
       .then((r) => r.data),
+  symptomOptions: () =>
+    http
+      .get<Array<{ code: string; name: string }>>(path("visits/symptom-options"))
+      .then((r) => r.data),
+  visitSymptoms: (id: string) =>
+    http.get<VisitSymptoms>(path("visits/" + id + "/symptoms")).then((r) => r.data),
+  saveVisitSymptoms: (id: string, input: SymptomDeclaration) =>
+    http.put<VisitSymptoms>(path("visits/" + id + "/symptoms"), input).then((r) => r.data),
+  visitRecommendation: (id: string) =>
+    http.get<TriageRecommendation>(path("visits/" + id + "/recommendation")).then((r) => r.data),
   currentVisit: () => http.get<CurrentVisit | null>(path("visits/me/current")).then((r) => r.data),
   confirmStageArrival: (id: string, station: "triage" | "clinic", ticketNumber?: string) =>
     http.post(path("visits/" + id + "/station-arrival/" + station), undefined, {
@@ -114,6 +126,20 @@ export const clinicalService = {
       .then((r) => r.data),
   receptionQueue: () =>
     http.get<ReceptionVisit[]>(path("visits/reception/queue")).then((r) => r.data),
+  nurseHistory: (query: {
+    businessDate?: string;
+    search?: string;
+    page: number;
+    pageSize: number;
+  }) =>
+    http
+      .get<{
+        items: ReceptionVisit[];
+        total: number;
+        page: number;
+        pageSize: number;
+      }>(path("visits/triage/history"), { params: query })
+      .then((r) => r.data),
   triageQueue: () => http.get<ReceptionVisit[]>(path("visits/triage/queue")).then((r) => r.data),
   receptionAppointments: (params?: { search?: string; status?: AppointmentStatus }) =>
     http
@@ -141,6 +167,14 @@ export const clinicalService = {
       .then((r) => r.data),
   visitDossier: (visitId: string) =>
     http.get<VisitDossier>(path(`visits/${visitId}`)).then((r) => r.data),
+  labWorklist: (departmentCode?: string, completed = false) =>
+    http
+      .get<LabWorkItem[]>(path("paraclinical/worklist"), { params: { departmentCode, completed } })
+      .then((r) => r.data),
+  submitLabResult: (stepId: string, input: LabResultInput) =>
+    http
+      .post<LabSubmitResponse>(path("paraclinical/" + stepId + "/result"), input)
+      .then((r) => r.data),
   diagnosticResult: (stepId: string) =>
     http.get<DiagnosticResult>(path(`paraclinical/${stepId}/result`)).then((r) => r.data),
   transferClinic: (
@@ -182,11 +216,11 @@ export const clinicalService = {
         input
       )
       .then((r) => r.data),
-  assign: (visitId: string, departmentCode: string) =>
+  assign: (visitId: string, departmentCode: string, overrideReason?: string) =>
     http
       .post(
         path(`visits/${visitId}/assign-clinic`),
-        { departmentCode },
+        { departmentCode, overrideReason },
         { headers: { "Idempotency-Key": key() } }
       )
       .then((r) => r.data),

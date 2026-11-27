@@ -188,12 +188,22 @@ function ProfileForm({
                 }).format(new Date())}
               />
             </Form.Item>
-            <Form.Item label="Giới tính" name="gender" rules={[{ required: true }]}>
+            <Form.Item
+              label="Giới tính"
+              name="gender"
+              rules={[
+                {
+                  required: true,
+                  type: "enum",
+                  enum: ["MALE", "FEMALE"],
+                  message: "Vui lòng chọn Nam hoặc Nữ.",
+                },
+              ]}
+            >
               <Select
                 options={[
                   { value: "MALE", label: "Nam" },
                   { value: "FEMALE", label: "Nữ" },
-                  { value: "OTHER", label: "Khác" },
                 ]}
               />
             </Form.Item>

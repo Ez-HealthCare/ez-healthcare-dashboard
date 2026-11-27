@@ -483,8 +483,7 @@ export function ReceptionWorkspace({ section = "" }: { section?: string }) {
             <section className={styles.card}>
               <span className={styles.kicker}>Thao tác nhanh</span>
               <div className={styles.actions}>
-                <Link href={ROUTES.RECEPTIONIST + "/appointments"}>Tra cứu lịch hẹn khám →</Link>
-                <Link href={ROUTES.RECEPTIONIST + "/requests"}>Yêu cầu tiếp nhận trực tuyến →</Link>
+                <Link href={ROUTES.RECEPTIONIST + "/records"}>Tra cứu hồ sơ và lịch sử vé →</Link>
               </div>
             </section>
             <section className={styles.note}>

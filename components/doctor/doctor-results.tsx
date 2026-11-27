@@ -27,7 +27,7 @@ function imageLink(value: string) {
   }
 }
 
-function ResultDetail({ stepId }: { stepId: string }) {
+export function ResultDetail({ stepId }: { stepId: string }) {
   const result = useClinicalData(() => clinicalActions.diagnosticResult(stepId), 15_000);
   if (result.error)
     return (

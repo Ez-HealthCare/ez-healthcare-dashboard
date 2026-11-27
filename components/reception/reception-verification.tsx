@@ -136,6 +136,21 @@ function ReceptionVerificationForm({
               </>
             ) : (
               <>
+                <Button
+                  disabled={loading}
+                  onClick={() =>
+                    void run(
+                      () =>
+                        clinicalActions.pauseReceptionTicket(
+                          visit.visitId,
+                          "Thiếu giấy tờ đối chiếu; người bệnh bổ sung trong buổi"
+                        ),
+                      "Đã tạm hoãn để bổ sung giấy tờ; số vẫn được giữ trong lịch sử."
+                    )
+                  }
+                >
+                  Thiếu giấy tờ — tạm hoãn
+                </Button>
                 <Button danger disabled={loading} onClick={() => setRejecting(true)}>
                   Từ chối
                 </Button>

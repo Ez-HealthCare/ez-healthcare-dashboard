@@ -1,3 +1,4 @@
+import { isLaboratoryRoom } from "@/lib/constants/room-types";
 import type { VisitDossier } from "./types/doctor";
 import type { CurrentVisit, VisitStatus } from "./types/clinical";
 import { isFinalVisit, visitStatusLabel } from "@/lib/visit-status";
@@ -186,8 +187,7 @@ export function patientJourneyFocus(
   if (visit.status !== "PARACLINICAL_PENDING") return base;
   const diagnostics = steps.filter(
     (step) =>
-      !step.isReExam &&
-      (!step.department?.roomType || ["LABORATORY", "IMAGING"].includes(step.department.roomType))
+      !step.isReExam && (!step.department?.roomType || isLaboratoryRoom(step.department.roomType))
   );
   const working = diagnostics.filter((step) => step.status === "IN_PROGRESS");
   const waiting = diagnostics.filter((step) => step.status === "WAITING");

@@ -9,8 +9,9 @@ const API_URL = (
 ).replace(/\/$/, "");
 
 const ALLOWED = [
+  /^paraclinical\/worklist$/,
   /^visits\/me\/reception-live$/,
-  /^visits\/triage\/queue$/,
+  /^visits\/triage\/(queue|history)$/,
   /^visits\/me\/history$/,
   /^visits\/doctor\/history(\/[0-9a-f-]{36})?$/i,
   /^visits\/(hall-ticket|me\/current|reception\/(queue|records|expired|call-next)|doctor\/rooms)$/,
@@ -30,8 +31,16 @@ const ALLOWED = [
   /^admin\/.+$/i,
 ];
 
+export function isClinicalProxyDeletePath(path: string) {
+  return /^admin\/(schedules|reception-shifts|triage-rules|departments)\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(
+    path
+  );
+}
+
 export function isClinicalProxyPath(path: string) {
-  return ALLOWED.some((pattern) => pattern.test(path));
+  if (/^(reception-requests|appointments)(\/|$)/.test(path) || path === "visits/reception/walk-in")
+    return false;
+  return path === "visits/symptom-options" || ALLOWED.some((pattern) => pattern.test(path));
 }
 
 export async function proxyClinicalRequest(

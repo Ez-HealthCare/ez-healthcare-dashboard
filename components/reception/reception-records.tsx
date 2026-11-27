@@ -80,7 +80,6 @@ function ReceptionRecordsView({ initialSearch }: { initialSearch: string }) {
                 }
               }}
             />
-            <small>{formatDate(date)}</small>
           </label>
           <label>
             Trạng thái lượt khám

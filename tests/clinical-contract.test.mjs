@@ -9,7 +9,10 @@ import { news2Preview } from "../lib/news2-preview.ts";
 import { FAST_RED_FLAG_REASON, NURSE_CASES } from "../lib/constants/nurse.ts";
 import { http } from "../lib/api/http.ts";
 import { clinicalService } from "../services/clinical.service.ts";
-import { isClinicalProxyPath } from "../services/clinical-proxy.server.ts";
+import {
+  isClinicalProxyPath,
+  isClinicalProxyDeletePath,
+} from "../services/clinical-proxy.server.ts";
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
 test("notification pagination forwards server filter and cursor through the guarded proxy", async () => {
@@ -121,7 +124,7 @@ test("all visit states have shared labels and exact patient record links", () =>
   assert.equal(patientRecordLink("visit-id"), "/dashboard/patient/records?visitId=visit-id");
 });
 
-test("patient UI uses the live queue contract without symptom self-declaration", async () => {
+test("patient UI issues a ticket before the per-Visit symptom declaration", async () => {
   const [patient, service] = await Promise.all([
     readPatientUI(),
     read("services/clinical.service.ts"),
@@ -130,7 +133,9 @@ test("patient UI uses the live queue contract without symptom self-declaration",
   assert.match(service, /visits\/me\/current/);
   assert.match(patient, /Lấy số tiếp nhận/);
   assert.doesNotMatch(patient, /Tạo yêu cầu tiếp nhận/);
-  assert.match(patient, /PATIENT_RECEPTION_REQUEST/);
+  assert.match(await read("components/patient/visit-declaration.tsx"), /saveVisitSymptoms/);
+  assert.equal(isClinicalProxyPath("reception-requests/me/submit"), false);
+  assert.equal(isClinicalProxyPath("visits/symptom-options"), true);
 });
 
 test("nurse triage endpoint passes the BFF and requires intake before assignment", async () => {
@@ -265,7 +270,7 @@ test("nurse UI wires quick chips, F.A.S.T alert and suggestions scoped to the sa
   const panel = await readStaffUI();
   assert.match(panel, /NURSE_CASES.map/);
   assert.match(panel, /form.setFieldsValue\(sample.intake\)/);
-  assert.match(panel, /setSuggestedDepartmentCode\(sample.departmentCode\)/);
+  assert.match(panel, /clinicalActions.visitRecommendation\(selected.visitId\)/);
   assert.match(panel, /name="isRedFlag" valuePropName="checked"/);
   assert.match(panel, /isRedFlag: !!values.isRedFlag/);
   assert.match(panel, /redFlagReason: values.isRedFlag \? FAST_RED_FLAG_REASON : undefined/);
@@ -273,7 +278,7 @@ test("nurse UI wires quick chips, F.A.S.T alert and suggestions scoped to the sa
     panel,
     /Dấu hiệu F.A.S.T tích cực: Hệ thống sẽ chuyển ngay sang Cấp cứu STAT P.001 khi Lưu/
   );
-  assert.match(panel, /setDepartmentCode\(suggestedDepartments\[row.visitId\]\)/);
+  assert.match(panel, /clinicalActions.visitRecommendation\(row.visitId\)/);
   assert.match(
     panel,
     /\[selected.visitId\]:[\s\S]*?result.status === "EMERGENCY_DISPATCHED"\s+\? undefined\s+: suggestedDepartmentCode/
@@ -282,7 +287,7 @@ test("nurse UI wires quick chips, F.A.S.T alert and suggestions scoped to the sa
 
 test("staff UI exposes intake, assignment, scheduled-room queue and examination start", async () => {
   const [panel, service] = await Promise.all([readStaffUI(), read("services/clinical.service.ts")]);
-  for (const label of ["Mở phiếu sàng lọc", "Bàn giao & phân phòng", "Tiếp nhận khám"]) {
+  for (const label of ["Mở phiếu sàng lọc", "Tiếp tục phân phòng", "Tiếp nhận khám"]) {
     assert.match(panel, new RegExp(label));
   }
   for (const endpoint of ["/intake", "/assign-clinic", "/doctor/rooms", "/start-exam"]) {
@@ -299,7 +304,7 @@ test("clinical BFF is allowlisted and preserves idempotency keys", async () => {
   assert.equal(isClinicalProxyPath("admin"), false);
   assert.equal(isClinicalProxyPath("visits/reception/queue"), true);
   assert.equal(isClinicalProxyPath("visits/reception/expired"), true);
-  assert.equal(isClinicalProxyPath("visits/reception/walk-in"), true);
+  assert.equal(isClinicalProxyPath("visits/reception/walk-in"), false);
   assert.equal(isClinicalProxyPath("users/audit/national-id/012345678901"), true);
   assert.equal(isClinicalProxyPath("users/audit/national-id/012345678901/extra"), false);
   assert.equal(isClinicalProxyPath("users/audit"), false);
@@ -307,7 +312,7 @@ test("clinical BFF is allowlisted and preserves idempotency keys", async () => {
     isClinicalProxyPath("paraclinical/11111111-1111-4111-8111-111111111111/result"),
     true
   );
-  assert.equal(isClinicalProxyPath("paraclinical/worklist"), false);
+  assert.equal(isClinicalProxyPath("paraclinical/worklist"), true);
   assert.equal(
     isClinicalProxyPath("paraclinical/11111111-1111-4111-8111-111111111111/result/extra"),
     false
@@ -473,4 +478,53 @@ test("patient history filters on the server and completed records cannot be broa
   } finally {
     http.defaults.adapter = previous;
   }
+});
+
+test("per-Visit declarations preserve revisions and assignment reasons through the BFF", async () => {
+  const previous = http.defaults.adapter,
+    calls = [];
+  const id = "11111111-1111-4111-8111-111111111111";
+  http.defaults.adapter = async (config) => {
+    calls.push({
+      url: config.url,
+      method: config.method,
+      data: typeof config.data === "string" ? JSON.parse(config.data) : config.data,
+    });
+    return { data: {}, status: 200, statusText: "OK", headers: {}, config };
+  };
+  try {
+    await clinicalService.saveVisitSymptoms(id, {
+      revision: 3,
+      chiefComplaint: "Tái khám",
+      symptomCodes: [],
+      noCurrentSymptoms: true,
+      completed: true,
+    });
+    await clinicalService.visitRecommendation(id);
+    await clinicalService.assign(id, "P.103", "Đối chiếu hồ sơ tái khám");
+    assert.equal(calls[0].url, "/clinical/visits/" + id + "/symptoms");
+    assert.equal(calls[0].data.revision, 3);
+    assert.equal(calls[1].url, "/clinical/visits/" + id + "/recommendation");
+    assert.equal(calls[2].data.overrideReason, "Đối chiếu hồ sơ tái khám");
+    assert.equal(isClinicalProxyPath("visits/" + id + "/symptoms"), true);
+    assert.equal(isClinicalProxyPath("appointments/reception/today"), false);
+    assert.equal(isClinicalProxyPath("reception-requests/me/submit"), false);
+  } finally {
+    http.defaults.adapter = previous;
+  }
+});
+
+test("Admin DELETE allowlist admits only existing schedule/shift/rule removals", () => {
+  const id = "11111111-1111-4111-8111-111111111111";
+  for (const resource of ["schedules", "reception-shifts", "triage-rules", "departments"])
+    assert.equal(isClinicalProxyDeletePath("admin/" + resource + "/" + id), true);
+  for (const path of [
+    "admin/users/" + id,
+    "visits/" + id,
+    "admin/schedules",
+    "admin/schedules/not-a-uuid",
+    "admin/schedules/" + id + "/extra",
+    "admin/configs/" + id,
+  ])
+    assert.equal(isClinicalProxyDeletePath(path), false);
 });

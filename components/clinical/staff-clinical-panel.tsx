@@ -1,5 +1,8 @@
 "use client";
+import { vietnameseSymptomName } from "@/lib/symptom-labels";
 
+import { NurseSymptoms } from "./nurse-symptoms";
+import type { TriageRecommendation } from "@/lib/types/clinical";
 import { useSearchParams } from "next/navigation";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { useRef, useState } from "react";
@@ -42,14 +45,42 @@ function NursePanelContent({
 }) {
   const queue = useClinicalData(clinicalActions.triageQueue);
   useReceptionLive(true, queue.refresh);
-  const expired = useClinicalData(clinicalActions.expiredReceptionQueue, 30_000);
+  const expired = useClinicalData(
+    () =>
+      clinicalActions.expiredReceptionQueue(
+        new Intl.DateTimeFormat("en-CA", {
+          timeZone: "Asia/Ho_Chi_Minh",
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+        }).format(new Date())
+      ),
+    30_000
+  );
   const departments = useClinicalData(clinicalActions.departments, 30_000);
-  const [selected, setSelected] = useState<ReceptionVisit>();
+  const [selectedSnapshot, setSelected] = useState<ReceptionVisit>();
+  const selectedQueueRow = queue.data?.find((row) => row.visitId === selectedSnapshot?.visitId);
+  const selectedUnavailable =
+    !!selectedSnapshot && !queue.loading && !!queue.data && !selectedQueueRow;
+  const selected = selectedSnapshot
+    ? {
+        ...selectedSnapshot,
+        ...(selectedQueueRow
+          ? {
+              canStartTriage: selectedQueueRow.canStartTriage,
+              triageArrival: selectedQueueRow.triageArrival,
+              triageNeedsArrivalConfirmation: selectedQueueRow.triageNeedsArrivalConfirmation,
+            }
+          : {}),
+      }
+    : undefined;
   const [intakes, setIntakes] = useState<Record<string, IntakeInput>>({});
   const [completed, setCompleted] = useState<ReceptionVisit>();
   const [completedRoom, setCompletedRoom] = useState("");
-  const [handoffs, setHandoffs] = useState<ReceptionVisit[]>([]);
+
   const [assigning, setAssigning] = useState<ReceptionVisit>();
+  const [recommendation, setRecommendation] = useState<TriageRecommendation>();
+  const [overrideReason, setOverrideReason] = useState("");
   const [departmentCode, setDepartmentCode] = useState<string>();
   const [suggestedDepartmentCode, setSuggestedDepartmentCode] = useState<string>();
   const [suggestedDepartments, setSuggestedDepartments] = useState<
@@ -85,16 +116,47 @@ function NursePanelContent({
     }
   };
   const linkedVisit = (queue.data || []).find((row) => row.visitId === requestedVisit);
-  const openVisit = (row: ReceptionVisit) => {
+  const openRequest = useRef(0);
+  const openVisit = async (row: ReceptionVisit) => {
+    if (row.intakeCompleted) return;
+    const request = ++openRequest.current;
+    try {
+      const source = await clinicalActions.visitSymptoms(row.visitId);
+      if (request !== openRequest.current) return;
+      row = { ...row, ...source };
+    } catch (error) {
+      setActionError(clinicalErrorMessage(error));
+      return;
+    }
     setSelected(row);
+    setRecommendation(undefined);
     setSuggestedDepartmentCode(suggestedDepartments[row.visitId]);
     form.resetFields();
     form.setFieldsValue(
       intakes[row.visitId] || {
-        chiefComplaint: row.chiefComplaint,
-        symptomOnset: row.symptomOnset,
-        symptomDuration: row.symptomDuration,
-        symptomSeverity: row.symptomSeverity,
+        ...row.vital,
+        chiefComplaint:
+          row.nurseDeclaration?.chiefComplaint ||
+          row.patientDeclaration?.chiefComplaint ||
+          row.chiefComplaint,
+        symptomCodes:
+          row.nurseDeclaration?.symptomCodes ?? row.patientDeclaration?.symptomCodes ?? [],
+        noCurrentSymptoms:
+          row.nurseDeclaration?.noCurrentSymptoms ??
+          row.patientDeclaration?.noCurrentSymptoms ??
+          false,
+        symptomOnset:
+          row.nurseDeclaration?.symptomOnset ??
+          row.patientDeclaration?.symptomOnset ??
+          row.symptomOnset,
+        symptomDuration:
+          row.nurseDeclaration?.symptomDuration ??
+          row.patientDeclaration?.symptomDuration ??
+          row.symptomDuration,
+        symptomSeverity:
+          row.nurseDeclaration?.symptomSeverity ??
+          row.patientDeclaration?.symptomSeverity ??
+          row.symptomSeverity,
         allergies: row.patient.allergies,
       }
     );
@@ -133,7 +195,7 @@ function NursePanelContent({
       {!selected && !completed && (
         <NurseOverview
           section={section}
-          rows={section === "history" ? handoffs : queue.data || []}
+          rows={queue.data || []}
           loading={queue.loading}
           busy={submitting}
           intakes={intakes}
@@ -142,9 +204,23 @@ function NursePanelContent({
             void expired.refresh();
           }}
           onOpen={openVisit}
-          onAssign={(row) => {
-            setAssigning(row);
-            setDepartmentCode(suggestedDepartments[row.visitId]);
+          onAssign={async (row) => {
+            try {
+              const result = await clinicalActions.visitRecommendation(row.visitId);
+              setRecommendation(result);
+              setSuggestedDepartmentCode(result.recommendedDepartment?.code);
+              setDepartmentCode(
+                departments.data?.find(
+                  (item) =>
+                    item.code === result.recommendedDepartment?.code &&
+                    item.roomType === "CONSULTATION"
+                )?.code
+              );
+              setOverrideReason("");
+              setAssigning(row);
+            } catch (error) {
+              setActionError(clinicalErrorMessage(error));
+            }
           }}
           onReissue={(row) => {
             setReissuing(row);
@@ -180,7 +256,7 @@ function NursePanelContent({
           <div className={nurseStyles.card}>
             <PatientIdentity visit={completed} />
             <h2>Thông số sinh hiệu tiếp nhận</h2>
-            <VitalSummary values={intakes[completed.visitId]} />
+            <VitalSummary values={completed.vital ?? intakes[completed.visitId]} />
           </div>
           <div className={nurseStyles.actions}>
             <Button type="primary" onClick={() => setCompleted(undefined)}>
@@ -257,45 +333,130 @@ function NursePanelContent({
           </div>
           <div className={nurseStyles.formColumns}>
             <div className={nurseStyles.card}>
-              {!selected.intakeCompleted && selected.canStartTriage && (
-                <Button
-                  loading={submitting}
-                  onClick={async () => {
-                    if (
-                      await act(
-                        () => clinicalActions.startTriage(selected.visitId),
-                        "Đã bắt đầu sàng lọc"
-                      )
-                    ) {
-                      setSelected((current) =>
-                        current?.visitId === selected.visitId
-                          ? { ...current, canStartTriage: false }
-                          : current
-                      );
-                    }
-                  }}
-                >
-                  Bắt đầu sàng lọc
-                </Button>
+              {!selected.intakeCompleted && !selected.triageStartedAt && selected.triageArrival && (
+                <Alert
+                  showIcon
+                  type="info"
+                  title={
+                    selected.triageNeedsArrivalConfirmation ||
+                    selected.triageArrival === "travelling"
+                      ? "Cần xác nhận có mặt tại bàn sàng lọc hôm nay"
+                      : selected.canStartTriage
+                        ? "Đã đến lượt sàng lọc"
+                        : "Đang chờ lượt hoặc bàn sàng lọc trống"
+                  }
+                  description="Các ô nhập sẽ mở sau khi bắt đầu sàng lọc. Hàng đợi tự cập nhật; bạn cũng có thể kiểm tra lại."
+                  action={
+                    <Space wrap>
+                      {(selected.triageNeedsArrivalConfirmation ||
+                        selected.triageArrival === "travelling") && (
+                        <Button
+                          loading={submitting}
+                          onClick={() =>
+                            void act(
+                              () => clinicalActions.confirmStageArrival(selected.visitId, "triage"),
+                              "Đã xác nhận bệnh nhân có mặt hôm nay"
+                            )
+                          }
+                        >
+                          Xác nhận bệnh nhân có mặt hôm nay
+                        </Button>
+                      )}
+                      <Button disabled={submitting} onClick={() => void queue.refresh()}>
+                        Kiểm tra lại hàng đợi
+                      </Button>
+                    </Space>
+                  }
+                />
               )}
+              {selectedUnavailable && (
+                <Alert
+                  showIcon
+                  type="warning"
+                  title="Lượt không còn trong hàng đợi hôm nay"
+                  description="Ca có thể đã qua ngày hoặc được bàn giao. Xem Lịch sử sàng lọc để đối soát; không tiếp tục nhập trên phiếu này."
+                />
+              )}
+              {!selectedUnavailable &&
+                !selected.intakeCompleted &&
+                (!selected.triageStartedAt || selected.intakeNeedsCompletion) &&
+                (selected.canStartTriage ||
+                  !selected.triageArrival ||
+                  (selected.intakeNeedsCompletion && !!selected.triageStartedAt)) && (
+                  <Button
+                    loading={submitting}
+                    onClick={async () => {
+                      if (
+                        await act(
+                          () => clinicalActions.startTriage(selected.visitId),
+                          "Đã bắt đầu sàng lọc"
+                        )
+                      ) {
+                        const source = await clinicalActions.visitSymptoms(selected.visitId);
+                        form.setFieldsValue({
+                          ...source.patientDeclaration,
+                          ...source.nurseDeclaration,
+                        });
+                        setSelected((current) =>
+                          current?.visitId === selected.visitId
+                            ? {
+                                ...current,
+                                ...source,
+                                canStartTriage: false,
+                                intakeNeedsCompletion: false,
+                              }
+                            : current
+                        );
+                      }
+                    }}
+                  >
+                    Bắt đầu sàng lọc
+                  </Button>
+                )}
               <Form
                 form={form}
                 className={nurseStyles.intakeForm}
                 layout="vertical"
-                onValuesChange={changes.markDirty}
+                onValuesChange={() => {
+                  changes.markDirty();
+                  setRecommendation(undefined);
+                  setSuggestedDepartmentCode(undefined);
+                }}
                 scrollToFirstError={{ focus: true }}
                 initialValues={{ isRedFlag: false }}
-                disabled={submitting}
+                disabled={
+                  submitting ||
+                  selectedUnavailable ||
+                  !selected.triageStartedAt ||
+                  selected.intakeCompleted ||
+                  selected.intakeNeedsCompletion
+                }
                 onFinish={async (values) => {
                   if (!selected || submitting) return;
                   let emergency = false;
+                  let nextDepartment: string | undefined;
                   const saved = await act(async () => {
                     const result = await clinicalActions.intake(selected.visitId, {
                       ...values,
+                      declarationRevision: selected.nurseDeclaration?.revision,
                       isRedFlag: !!values.isRedFlag,
                       redFlagReason: values.isRedFlag ? FAST_RED_FLAG_REASON : undefined,
                     });
                     emergency = result.status === "EMERGENCY_DISPATCHED";
+                    if (!emergency) {
+                      try {
+                        const mapping = await clinicalActions.visitRecommendation(selected.visitId);
+                        nextDepartment = mapping.recommendedDepartment?.code;
+                        setRecommendation(mapping);
+                        setSuggestedDepartmentCode(nextDepartment);
+                      } catch {
+                        setRecommendation(undefined);
+                        setSuggestedDepartmentCode(undefined);
+                        setActionError(
+                          "Đã lưu sàng lọc nhưng chưa tải được gợi ý phân phòng. Có thể tải lại phiếu hoặc chọn thủ công kèm lý do."
+                        );
+                      }
+                    }
                     setIntakes((previous) => ({ ...previous, [selected.visitId]: values }));
                     setSuggestedDepartments((previous) => ({
                       ...previous,
@@ -315,12 +476,65 @@ function NursePanelContent({
                     changes.markSaved();
                     setSelected(undefined);
                     if (!emergency) {
-                      setAssigning({ ...selected, intakeCompleted: true });
-                      setDepartmentCode(suggestedDepartmentCode);
+                      setAssigning({
+                        ...selected,
+                        vital: values,
+                        intakeCompleted: true,
+                        intakeNeedsCompletion: false,
+                      });
+                      setDepartmentCode(
+                        departments.data?.find(
+                          (item) => item.code === nextDepartment && item.roomType === "CONSULTATION"
+                        )?.code
+                      );
+                      setOverrideReason("");
                     }
                   }
                 }}
               >
+                <NurseSymptoms
+                  key={selected.visitId}
+                  visit={selected}
+                  form={form}
+                  busy={submitting}
+                  onSaved={(value) =>
+                    setSelected((current) =>
+                      current?.visitId === value.visitId ? { ...current, ...value } : current
+                    )
+                  }
+                  onRecommendation={(value) => {
+                    setRecommendation(value);
+                    setSuggestedDepartmentCode(value.recommendedDepartment?.code);
+                  }}
+                />
+                <Alert
+                  type={recommendation?.status === "RECOMMENDED" ? "success" : "info"}
+                  showIcon
+                  title={
+                    recommendation
+                      ? recommendation.status === "INSUFFICIENT_DATA"
+                        ? "Chưa đủ căn cứ gợi ý"
+                        : "Gợi ý từ triệu chứng đã xác minh"
+                      : "Lưu bổ sung để cập nhật gợi ý phân phòng"
+                  }
+                  description={
+                    <>
+                      <p>{recommendation?.message}</p>
+                      {recommendation?.evidence.map((item) => (
+                        <p key={item.symptomCode}>
+                          {vietnameseSymptomName(item.symptomName)} → {item.departmentCode}
+                        </p>
+                      ))}
+                      <p>
+                        {recommendation?.recommendedDepartment
+                          ? recommendation.recommendedDepartment.code +
+                            " · " +
+                            recommendation.recommendedDepartment.name
+                          : recommendation?.missingInformation.join(" ")}
+                      </p>
+                    </>
+                  }
+                />
                 <details className={nurseStyles.samples}>
                   <summary id="nurse-cases-label">Ca bệnh mẫu chuẩn (Y Hà Nội 2020)</summary>
                   <Space wrap role="group" aria-labelledby="nurse-cases-label">
@@ -333,7 +547,8 @@ function NursePanelContent({
                         onClick={() => {
                           changes.markDirty();
                           form.setFieldsValue(sample.intake);
-                          setSuggestedDepartmentCode(sample.departmentCode);
+                          setSuggestedDepartmentCode(undefined);
+                          setRecommendation(undefined);
                         }}
                       >
                         {sample.label}
@@ -541,19 +756,37 @@ function NursePanelContent({
         okText="Xác nhận phân phòng"
         cancelText="Hủy"
         confirmLoading={submitting}
-        okButtonProps={{ disabled: !departmentCode || !assigning?.intakeCompleted || submitting }}
+        okButtonProps={{
+          disabled:
+            !departmentCode ||
+            !departments.data?.some(
+              (item) => item.code === departmentCode && item.roomType === "CONSULTATION"
+            ) ||
+            !assigning?.intakeCompleted ||
+            submitting ||
+            (departmentCode !== suggestedDepartmentCode && !overrideReason.trim()),
+        }}
         onOk={async () => {
-          if (!assigning?.intakeCompleted || !departmentCode || submitting) return;
+          if (
+            !assigning?.intakeCompleted ||
+            !departmentCode ||
+            !departments.data?.some(
+              (item) => item.code === departmentCode && item.roomType === "CONSULTATION"
+            ) ||
+            submitting
+          )
+            return;
           const saved = await act(
-            () => clinicalActions.assign(assigning.visitId, departmentCode),
+            () =>
+              clinicalActions.assign(
+                assigning.visitId,
+                departmentCode,
+                overrideReason.trim() || undefined
+              ),
             "Đã phân phòng và cấp số khám."
           );
           if (saved) {
             setCompleted(assigning);
-            setHandoffs((previous) => [
-              assigning,
-              ...previous.filter((row) => row.visitId !== assigning.visitId),
-            ]);
             const room = departments.data?.find((item) => item.code === departmentCode);
             setCompletedRoom(room ? room.code + " · " + room.name : departmentCode);
             setAssigning(undefined);
@@ -564,13 +797,53 @@ function NursePanelContent({
         {assigning && (
           <div className={nurseStyles.confirmSummary}>
             <PatientIdentity visit={assigning} />
-            <VitalSummary values={intakes[assigning.visitId]} />
+            <VitalSummary values={assigning.vital ?? intakes[assigning.visitId]} />
           </div>
         )}
         <p>
           Bệnh nhân nhận số khám riêng của phòng đã chọn. Chỉ chuyển hàng đợi sau khi xác nhận thành
           công.
         </p>
+        <Alert
+          showIcon
+          type={recommendation?.status === "RECOMMENDED" ? "success" : "info"}
+          title={
+            recommendation?.recommendedDepartment
+              ? "Gợi ý phòng: " +
+                recommendation.recommendedDepartment.code +
+                " · " +
+                recommendation.recommendedDepartment.name
+              : "Chưa đủ căn cứ gợi ý"
+          }
+          description={
+            <>
+              <p>
+                {recommendation?.evidence
+                  .map(
+                    (item) => vietnameseSymptomName(item.symptomName) + " → " + item.departmentCode
+                  )
+                  .join("; ") || "Chọn thủ công kèm lý do nếu đã đối chiếu trực tiếp."}
+              </p>
+              <p>
+                Gợi ý dựa trên triệu chứng đã lưu. Hệ thống kiểm tra lại lịch và suất tiếp nhận khi
+                xác nhận.
+              </p>
+            </>
+          }
+        />
+        <Form layout="vertical">
+          <Form.Item
+            label="Lý do chọn khác gợi ý / chọn thủ công"
+            required={departmentCode !== suggestedDepartmentCode}
+          >
+            <Input.TextArea
+              value={overrideReason}
+              maxLength={2000}
+              rows={2}
+              onChange={(event) => setOverrideReason(event.target.value)}
+            />
+          </Form.Item>
+        </Form>
         {departments.error && (
           <Alert
             type="error"

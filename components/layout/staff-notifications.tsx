@@ -19,7 +19,7 @@ export function StaffNotifications({
   refresh,
   onNavigate,
 }: {
-  workspace: "doctor" | "nurse" | "receptionist" | "admin";
+  workspace: "doctor" | "nurse" | "receptionist" | "admin" | "lab";
   data?: NotificationItem[];
   loading: boolean;
   error: string;

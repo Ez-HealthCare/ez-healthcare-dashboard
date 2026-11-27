@@ -7,6 +7,7 @@ export const ROUTES = {
   RECEPTIONIST: "/dashboard/receptionist",
   NURSE: "/dashboard/nurse",
   DOCTOR: "/dashboard/doctor",
+  LAB: "/dashboard/lab",
   ADMIN: "/dashboard/admin",
   LEGACY_DOCTOR: "/doctor",
   LEGACY_NURSE: "/nurse",

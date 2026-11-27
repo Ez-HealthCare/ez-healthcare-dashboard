@@ -14,15 +14,16 @@ const roles = {
   RECEPTIONIST: "receptionist",
   DOCTOR: "doctor",
   ADMIN: "admin",
-  LAB_TECHNICIAN: undefined,
+  LAB_TECHNICIAN: "lab",
   EMERGENCY_STAFF: undefined,
 };
 const sections = {
   patient: ["", "visits", "records"],
-  receptionist: ["", "queue", "appointments", "requests", "records"],
-  nurse: ["", "queue", "history", "records"],
+  receptionist: ["", "records"],
+  nurse: ["", "history", "records"],
   doctor: ["", "results", "history"],
   admin: ["", "users", "departments", "schedules", "settings"],
+  lab: ["", "results"],
 };
 const cookie = (role) => "ez_access=valid." + role;
 const tokenRole = (header, name) =>

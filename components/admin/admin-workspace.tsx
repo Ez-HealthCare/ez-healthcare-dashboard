@@ -1,42 +1,50 @@
 "use client";
 
+import { ROOM_TYPE_OPTIONS, roomTypeLabel } from "@/lib/constants/room-types";
+import { adminErrorText } from "@/lib/admin-error";
+import { vietnameseSymptomName } from "@/lib/symptom-labels";
 import { useState } from "react";
-import Link from "next/link";
+import { useAdminMutation, useAdminSessionState } from "@/hooks/use-admin-interaction";
+import { AdminFormModal } from "./admin-form-modal";
+import { isPastAdminShift } from "@/lib/admin-schedule";
+import { useIdentity } from "@/hooks/use-auth-session";
 import {
   Alert,
   Badge,
   Button,
+  Checkbox,
   DatePicker,
-  Drawer,
   Form,
   Input,
   InputNumber,
-  Modal,
   Popconfirm,
   Radio,
   Select,
-  Spin,
+  Skeleton,
   Switch,
   Table,
   Tabs,
   Tag,
   Typography,
-  message,
+  App,
 } from "antd";
 import type { ColumnsType } from "antd/es/table";
 import type { Dayjs } from "dayjs";
 import { StaffWorkspaceShell } from "@/components/layout/staff-workspace-shell";
 import {
+  ADMIN_LIST_PAGINATION,
   adminActions,
   useAdminData,
   type AdminDepartmentItem,
-  type AdminScheduleItem,
   type AdminUserItem,
-  type ReceptionShiftItem,
   type SystemConfigItem,
   type TriageRuleItem,
 } from "@/hooks/use-admin";
 import { AdminAnalyticsSection } from "./admin-analytics-section";
+import { AdminLoadError } from "./admin-load-error";
+import { AdminShiftGrid } from "./admin-shift-grid";
+import { AdminPanelHeading } from "./admin-panel-heading";
+import { AdminOperationsOverview } from "./admin-operations-overview";
 import { AdminAuditSection } from "./admin-audit-section";
 import styles from "./admin-workspace.module.css";
 
@@ -62,13 +70,6 @@ const ROLE_LABELS: Record<string, string> = {
   PATIENT: "Bệnh nhân",
 };
 
-const ROOM_TYPE_LABELS: Record<string, string> = {
-  CONSULTATION: "Phòng khám tư vấn",
-  PARACLINICAL: "Phòng cận lâm sàng",
-  EMERGENCY: "Phòng cấp cứu",
-  TRIAGE: "Buồng sàng lọc",
-};
-
 interface CreateStaffFormValues {
   name: string;
   email: string;
@@ -86,6 +87,17 @@ interface UpdateStaffFormValues {
   nationalId?: string;
   gender?: string;
   isActive?: boolean;
+}
+
+interface RoleChangeFormValues {
+  role: string;
+  roleChangeReason: string;
+  confirmAdminGrant?: boolean;
+  handoverConfirmed: boolean;
+}
+
+function adminErrorMessage(error: unknown) {
+  return adminErrorText(error);
 }
 
 interface DepartmentFormValues {
@@ -137,100 +149,108 @@ export function AdminWorkspace({ section }: { section: string }) {
 // 1. OVERVIEW SECTION
 // -------------------------------------------------------------
 function AdminOverviewSection() {
-  const { data: stats, loading, refresh } = useAdminData(adminActions.getStats, 30_000);
-
-  if (loading && !stats) {
-    return (
-      <div style={{ textAlign: "center", padding: "60px 0" }}>
-        <Spin size="large" />
-      </div>
-    );
-  }
+  const [operationsRevision, setOperationsRevision] = useState(0);
+  const { data: stats, loading, error, refresh } = useAdminData(adminActions.getStats, 30_000);
 
   return (
     <>
-      <div className={styles.breadcrumb}>Quản trị hệ thống › Bàn làm việc tổng quan</div>
       <div className={styles.pageHeading}>
         <div>
-          <h1>Tổng Quan Trung Tâm Quản Trị</h1>
-          <p>Giám sát tổng thể nhân sự y tế, phân bổ khoa/phòng và các ca trực hoạt động.</p>
+          <h1>Tổng quan quản trị</h1>
+          <p>Theo dõi tài khoản, khoa/phòng và lịch trực.</p>
         </div>
         <div className={styles.quickActions}>
-          <Link href="/dashboard/admin/users">
-            <Button type="primary">+ Thêm Nhân Viên</Button>
-          </Link>
-          <Link href="/dashboard/admin/departments">
-            <Button>+ Thêm Khoa / Phòng</Button>
-          </Link>
-          <Link href="/dashboard/admin/schedules">
-            <Button>+ Phân Lịch Trực</Button>
-          </Link>
-          <Link href="/dashboard/admin/analytics">
-            <Button>Báo Cáo & Phân Tích</Button>
-          </Link>
-          <Button onClick={() => void refresh()}>Làm mới</Button>
+          <Button type="primary" href="/dashboard/admin/users">
+            Quản lý tài khoản
+          </Button>
+          <Button
+            loading={loading}
+            disabled={loading}
+            onClick={() => {
+              void refresh();
+              setOperationsRevision((value) => value + 1);
+            }}
+          >
+            Làm mới
+          </Button>
         </div>
       </div>
 
-      <div className={styles.statsGrid}>
-        <div className={styles.statCard}>
-          <span className={styles.statTitle}>Tổng nhân sự y tế</span>
-          <span className={styles.statValue}>{stats?.users.total || 0}</span>
-          <span className={styles.statDesc}>
-            {stats?.users.active || 0} tài khoản đang hoạt động
-          </span>
+      <AdminLoadError error={error} refresh={refresh} />
+      {loading && !stats && (
+        <div role="status" aria-label="Đang tải tổng quan" className={styles.overviewLoading}>
+          <div className={styles.statsGrid}>
+            {[0, 1, 2, 3].map((key) => (
+              <div className={styles.statCard} key={key}>
+                <Skeleton active title paragraph={{ rows: 1 }} />
+              </div>
+            ))}
+          </div>
+          <Skeleton active paragraph={{ rows: 7 }} />
         </div>
-        <div className={styles.statCard}>
-          <span className={styles.statTitle}>Bác sĩ chuyên khoa</span>
-          <span className={styles.statValue}>{stats?.users.byRole?.DOCTOR || 0}</span>
-          <span className={styles.statDesc}>Sẵn sàng tiếp nhận bệnh nhân</span>
-        </div>
-        <div className={styles.statCard}>
-          <span className={styles.statTitle}>Điều dưỡng & Lễ tân</span>
-          <span className={styles.statValue}>
-            {(stats?.users.byRole?.NURSE || 0) + (stats?.users.byRole?.RECEPTIONIST || 0)}
-          </span>
-          <span className={styles.statDesc}>
-            {stats?.users.byRole?.NURSE || 0} điều dưỡng · {stats?.users.byRole?.RECEPTIONIST || 0}{" "}
-            tiếp đón
-          </span>
-        </div>
-        <div className={styles.statCard}>
-          <span className={styles.statTitle}>Khoa / Phòng hoạt động</span>
-          <span className={styles.statValue}>{stats?.departments.active || 0}</span>
-          <span className={styles.statDesc}>
-            Trên tổng số {stats?.departments.total || 0} phòng danh mục
-          </span>
-        </div>
-      </div>
+      )}
+      {stats && (
+        <>
+          <div className={styles.statsGrid}>
+            {[
+              {
+                tone: "cyan",
+                label: "Tổng tài khoản",
+                value: stats.users.total,
+                detail: `${stats.users.active} đang hoạt động`,
+              },
+              {
+                tone: "green",
+                label: "Khoa / Phòng",
+                value: stats.departments.total,
+                detail: `${stats.departments.active} đang hoạt động`,
+              },
+              { tone: "cyan", label: "Lịch trực bác sĩ", value: stats.schedules.total },
+              ...(stats.visits
+                ? [{ tone: "blue", label: "Tổng lượt khám", value: stats.visits.total }]
+                : []),
+            ].map(({ label, value, detail, tone }) => (
+              <div key={label} className={styles.statCard} data-tone={tone}>
+                <span className={styles.statTitle}>{label}</span>
+                <strong className={styles.statValue}>{value.toLocaleString("vi-VN")}</strong>
+                {detail && <span className={styles.statDesc}>{detail}</span>}
+              </div>
+            ))}
+          </div>
 
-      <div className={styles.tableCard}>
-        <Title level={4} style={{ marginTop: 0, marginBottom: 16 }}>
-          Phân bổ Nhân sự theo Vai trò (RBAC)
-        </Title>
-        <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
-          {Object.entries(stats?.users.byRole || {}).map(([role, count]) => (
-            <Tag
-              key={role}
-              color={ROLE_COLORS[role] || "default"}
-              style={{ padding: "6px 14px", fontSize: "14px", borderRadius: "8px" }}
-            >
-              <strong>{ROLE_LABELS[role] || role}:</strong> {count} nhân sự
-            </Tag>
-          ))}
-        </div>
-      </div>
-
-      <div className={styles.tableCard}>
-        <Title level={4} style={{ marginTop: 0, marginBottom: 8 }}>
-          Đảm Bảo Tuân Thủ Y Tế & Phân Quyền (Medical Compliance)
-        </Title>
-        <p style={{ color: "#64748b", margin: 0, lineHeight: "1.6" }}>
-          Role Admin được thiết kế chuyên biệt cho việc quản trị danh mục, phân bổ nhân sự, lịch
-          trực và cấu hình hệ thống. Mọi thao tác sửa chữa hồ sơ bệnh án hoặc chỉ định đơn thuốc đều
-          bị chặn theo đúng quy định phân quyền của Bộ Y tế và tiêu chuẩn bảo mật dữ liệu sức khỏe.
-        </p>
-      </div>
+          <div className={styles.overviewGrid}>
+            <section className={styles.tableCard}>
+              <AdminPanelHeading title="Theo dõi vận hành" meta="Hôm nay và gần đây" />
+              <AdminOperationsOverview key={operationsRevision} />
+            </section>
+            <section className={styles.tableCard}>
+              <AdminPanelHeading title="Tài khoản theo vai trò" meta="Toàn hệ thống" />
+              <dl className={styles.roleBreakdown}>
+                {Object.entries(stats.users.byRole ?? {}).map(([role, count]) => (
+                  <div key={role}>
+                    <dt>
+                      <span>{ROLE_LABELS[role] || role}</span>
+                      <span className={styles.roleTrack} aria-hidden="true">
+                        <span
+                          style={{
+                            width: `${stats.users.total > 0 ? Math.min(100, (count / stats.users.total) * 100) : 0}%`,
+                          }}
+                        />
+                      </span>
+                    </dt>
+                    <dd>
+                      <span className={styles.roleCount}>{count.toLocaleString("vi-VN")}</span>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+              {Object.keys(stats.users.byRole ?? {}).length === 0 && (
+                <p>Chưa có dữ liệu vai trò.</p>
+              )}
+            </section>
+          </div>
+        </>
+      )}
     </>
   );
 }
@@ -239,18 +259,24 @@ function AdminOverviewSection() {
 // 2. USERS MANAGEMENT SECTION
 // -------------------------------------------------------------
 function AdminUsersSection() {
-  const [search, setSearch] = useState("");
-  const [roleFilter, setRoleFilter] = useState<string | undefined>();
-  const [statusFilter, setStatusFilter] = useState<boolean | undefined>();
-  const [page, setPage] = useState(1);
-  const [limit] = useState(20);
+  const { message } = App.useApp();
+  const { pending, guard, isPending } = useAdminMutation();
+  const identity = useIdentity();
+  const [roleError, setRoleError] = useState("");
+  const [search, setSearch] = useAdminSessionState("users.search", "");
+  const [roleFilter, setRoleFilter] = useAdminSessionState<string | undefined>("users.role");
+  const [statusFilter, setStatusFilter] = useAdminSessionState<boolean | undefined>("users.status");
+  const [page, setPage] = useAdminSessionState("users.page", 1);
+  const limit = ADMIN_LIST_PAGINATION.pageSize;
 
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [editingUser, setEditingUser] = useState<AdminUserItem | null>(null);
+  const [roleUser, setRoleUser] = useState<AdminUserItem | null>(null);
+  const [roleSaving, setRoleSaving] = useState(false);
+  const [selectedRole, setSelectedRole] = useState<string | undefined>();
   const [resettingUser, setResettingUser] = useState<AdminUserItem | null>(null);
 
   const [createForm] = Form.useForm<CreateStaffFormValues>();
-  const [editForm] = Form.useForm<UpdateStaffFormValues>();
   const [resetForm] = Form.useForm<{ newPassword: string }>();
 
   const loadUsers = () =>
@@ -262,9 +288,13 @@ function AdminUsersSection() {
       limit,
     });
 
-  const { data, loading, refresh } = useAdminData(loadUsers, 20_000);
+  const { data, loading, error, refresh } = useAdminData(
+    loadUsers,
+    20_000,
+    JSON.stringify([search, roleFilter, statusFilter, page])
+  );
 
-  const handleCreateStaff = async (values: CreateStaffFormValues) => {
+  const handleCreateStaff = guard(async (values: CreateStaffFormValues) => {
     try {
       await adminActions.createStaffUser(values);
       message.success("Tạo tài khoản nhân viên y tế thành công!");
@@ -272,27 +302,46 @@ function AdminUsersSection() {
       createForm.resetFields();
       void refresh();
     } catch (err: unknown) {
-      const errorCandidate = err as { response?: { data?: { message?: string } } };
-      const msg = errorCandidate.response?.data?.message || "Lỗi khi tạo tài khoản nhân viên.";
-      message.error(msg);
+      message.error(adminErrorMessage(err));
     }
-  };
+  });
 
-  const handleUpdateStaff = async (values: UpdateStaffFormValues) => {
+  const handleUpdateStaff = guard(async (values: UpdateStaffFormValues) => {
     if (!editingUser) return;
     try {
-      await adminActions.updateStaffUser(editingUser.id, values);
+      const { role: _role, ...profile } = values;
+      await adminActions.updateStaffUser(editingUser.id, profile);
       message.success("Cập nhật thông tin nhân viên thành công!");
       setEditingUser(null);
       void refresh();
     } catch (err: unknown) {
-      const errorCandidate = err as { response?: { data?: { message?: string } } };
-      const msg = errorCandidate.response?.data?.message || "Lỗi khi cập nhật thông tin.";
+      const msg = adminErrorMessage(err);
       message.error(msg);
     }
-  };
+  });
 
-  const handleToggleStatus = async (user: AdminUserItem) => {
+  const handleRoleChange = guard(async (values: RoleChangeFormValues) => {
+    if (!roleUser || roleSaving) return;
+    setRoleSaving(true);
+    setRoleError("");
+    try {
+      await adminActions.updateStaffUser(roleUser.id, {
+        ...values,
+        roleChangeReason: values.roleChangeReason.trim(),
+        expectedRole: roleUser.role,
+      });
+      message.success("Đã thay đổi vai trò và thu hồi phiên. Nhân viên cần đăng nhập lại.");
+      setRoleUser(null);
+      setSelectedRole(undefined);
+      void refresh();
+    } catch (error) {
+      setRoleError(adminErrorMessage(error));
+    } finally {
+      setRoleSaving(false);
+    }
+  });
+
+  const handleToggleStatus = guard(async (user: AdminUserItem) => {
     try {
       const nextStatus = !user.isActive;
       await adminActions.toggleUserStatus(user.id, nextStatus);
@@ -301,13 +350,12 @@ function AdminUsersSection() {
       );
       void refresh();
     } catch (err: unknown) {
-      const errorCandidate = err as { response?: { data?: { message?: string } } };
-      const msg = errorCandidate.response?.data?.message || "Lỗi khi đổi trạng thái.";
+      const msg = adminErrorMessage(err);
       message.error(msg);
     }
-  };
+  });
 
-  const handleResetPassword = async (values: { newPassword: string }) => {
+  const handleResetPassword = guard(async (values: { newPassword: string }) => {
     if (!resettingUser) return;
     try {
       await adminActions.resetUserPassword(resettingUser.id, values.newPassword);
@@ -315,17 +363,16 @@ function AdminUsersSection() {
       setResettingUser(null);
       resetForm.resetFields();
     } catch (err: unknown) {
-      const errorCandidate = err as { response?: { data?: { message?: string } } };
-      const msg = errorCandidate.response?.data?.message || "Lỗi khi đặt lại mật khẩu.";
-      message.error(msg);
+      message.error(adminErrorMessage(err));
     }
-  };
+  });
 
   const columns: ColumnsType<AdminUserItem> = [
     {
       title: "Họ và tên",
       dataIndex: "name",
       key: "name",
+      width: 260,
       render: (name: string, record) => (
         <div>
           <strong>{name}</strong>
@@ -337,6 +384,7 @@ function AdminUsersSection() {
       title: "Vai trò",
       dataIndex: "role",
       key: "role",
+      width: 160,
       render: (role: string) => (
         <Tag color={ROLE_COLORS[role] || "default"}>{ROLE_LABELS[role] || role}</Tag>
       ),
@@ -345,18 +393,21 @@ function AdminUsersSection() {
       title: "Số điện thoại",
       dataIndex: "phone",
       key: "phone",
+      width: 140,
       render: (p?: string) => p || "—",
     },
     {
       title: "CCCD / Định danh",
       dataIndex: "nationalId",
       key: "nationalId",
+      width: 160,
       render: (nid?: string) => nid || "—",
     },
     {
       title: "Trạng thái",
       dataIndex: "isActive",
       key: "isActive",
+      width: 145,
       render: (active: boolean) =>
         active ? (
           <Badge status="success" text="Hoạt động" />
@@ -367,25 +418,41 @@ function AdminUsersSection() {
     {
       title: "Thao tác",
       key: "actions",
+      width: 235,
       render: (_, record) => (
         <div className={styles.actionButtons}>
           <Button
+            disabled={pending}
             size="small"
             onClick={() => {
               setEditingUser(record);
-              editForm.setFieldsValue({
-                name: record.name,
-                phone: record.phone,
-                role: record.role,
-                nationalId: record.nationalId,
-                gender: record.gender,
-                isActive: record.isActive,
-              });
             }}
           >
             Sửa
           </Button>
-          <Button size="small" onClick={() => setResettingUser(record)}>
+          <Button
+            size="small"
+            disabled={
+              pending ||
+              record.id === identity.id ||
+              record.role === "PATIENT" ||
+              record.accountOrigin !== "STAFF" ||
+              record.role === "EMERGENCY_STAFF"
+            }
+            title={
+              record.accountOrigin === "UNVERIFIED"
+                ? "Cần đối soát nguồn gốc tài khoản trước khi đổi vai trò"
+                : undefined
+            }
+            onClick={() => {
+              setRoleError("");
+              setSelectedRole(undefined);
+              setRoleUser(record);
+            }}
+          >
+            Đổi vai trò
+          </Button>
+          <Button disabled={pending} size="small" onClick={() => setResettingUser(record)}>
             Đổi mật khẩu
           </Button>
           <Popconfirm
@@ -395,11 +462,15 @@ function AdminUsersSection() {
                 ? "Nhân viên sẽ bị đăng xuất ngay lập tức khỏi mọi thiết bị."
                 : "Cho phép nhân viên tiếp tục đăng nhập hệ thống."
             }
-            onConfirm={() => void handleToggleStatus(record)}
+            onConfirm={() => handleToggleStatus(record)}
             okText="Đồng ý"
             cancelText="Hủy"
           >
-            <Button size="small" danger={record.isActive}>
+            <Button
+              size="small"
+              danger={record.isActive}
+              disabled={pending || record.id === identity.id}
+            >
               {record.isActive ? "Khóa" : "Mở"}
             </Button>
           </Popconfirm>
@@ -410,29 +481,33 @@ function AdminUsersSection() {
 
   return (
     <>
-      <div className={styles.breadcrumb}>Quản trị hệ thống › Danh sách người dùng & nhân sự</div>
       <div className={styles.pageHeading}>
         <div>
-          <h1>Quản Lý Nhân Sự & Người Dùng</h1>
+          <h1>Quản lý tài khoản</h1>
           <p>Tạo tài khoản cán bộ y tế, cấp phát vai trò RBAC và kiểm soát bảo mật truy cập.</p>
         </div>
-        <Button type="primary" onClick={() => setCreateModalOpen(true)}>
-          + Tạo Tài Khoản Nhân Viên
+        <Button disabled={pending} type="primary" onClick={() => setCreateModalOpen(true)}>
+          Tạo tài khoản nhân viên
         </Button>
       </div>
 
       <div className={styles.filterBar}>
-        <div className={styles.filterGroup}>
+        <div className={styles.listFilters}>
           <Input.Search
             placeholder="Tìm theo tên, email, SĐT, CCCD..."
             allowClear
-            style={{ width: 280 }}
+            aria-label="Từ khóa tìm kiếm"
+            defaultValue={search}
+            key={"users-search:" + search}
+            enterButton="Tìm"
+            className={styles.searchField}
             onSearch={(val) => {
-              setSearch(val);
+              setSearch(val.trim());
               setPage(1);
             }}
           />
           <Select
+            aria-label="Lọc theo vai trò"
             placeholder="Lọc theo vai trò"
             allowClear
             style={{ width: 180 }}
@@ -446,11 +521,13 @@ function AdminUsersSection() {
               { label: "Điều dưỡng", value: "NURSE" },
               { label: "Lễ tân tiếp đón", value: "RECEPTIONIST" },
               { label: "KTV Cận lâm sàng", value: "LAB_TECHNICIAN" },
+              { label: "Nhân viên cấp cứu", value: "EMERGENCY_STAFF" },
               { label: "Quản trị viên", value: "ADMIN" },
               { label: "Bệnh nhân", value: "PATIENT" },
             ]}
           />
           <Select
+            aria-label="Lọc theo trạng thái"
             placeholder="Lọc theo trạng thái"
             allowClear
             style={{ width: 160 }}
@@ -465,18 +542,25 @@ function AdminUsersSection() {
             ]}
           />
         </div>
-        <Button onClick={() => void refresh()}>Làm mới</Button>
+        <Button disabled={pending} onClick={() => void refresh()}>
+          Làm mới
+        </Button>
       </div>
 
+      <AdminLoadError error={error} refresh={refresh} />
       <div className={styles.tableCard}>
+        <p className={styles.tableHint}>Cuộn ngang để xem đầy đủ các cột.</p>
         <Table
+          scroll={{ x: 1000 }}
+          tableLayout="fixed"
           rowKey="id"
           columns={columns}
+          locale={{ emptyText: error ? "Dữ liệu chưa tải được." : "Không có tài khoản phù hợp." }}
           dataSource={data?.items || []}
           loading={loading}
           pagination={{
             current: page,
-            pageSize: limit,
+            ...ADMIN_LIST_PAGINATION,
             total: data?.total || 0,
             showTotal: (total) => `Tổng số ${total} người dùng`,
             onChange: (p) => setPage(p),
@@ -485,14 +569,24 @@ function AdminUsersSection() {
       </div>
 
       {/* CREATE STAFF MODAL */}
-      <Modal
-        title="Tạo Tài Khoản Nhân Viên Y Tế Mới"
+      <AdminFormModal
+        pending={pending}
+        isPending={isPending}
+        centered
+        className={styles.dialog}
+        width={760}
+        title="Tạo tài khoản nhân viên"
         open={createModalOpen}
         onCancel={() => setCreateModalOpen(false)}
         footer={null}
-        destroyOnClose
+        destroyOnHidden
       >
-        <Form form={createForm} layout="vertical" onFinish={(vals) => void handleCreateStaff(vals)}>
+        <Form
+          className={styles.formGrid}
+          form={createForm}
+          layout="vertical"
+          onFinish={(vals) => void handleCreateStaff(vals)}
+        >
           <Form.Item
             name="name"
             label="Họ và tên"
@@ -535,7 +629,6 @@ function AdminUsersSection() {
                 { label: "Điều dưỡng sàng lọc (NURSE)", value: "NURSE" },
                 { label: "Lễ tân tiếp đón sảnh (RECEPTIONIST)", value: "RECEPTIONIST" },
                 { label: "Kỹ thuật viên Cận lâm sàng (LAB_TECHNICIAN)", value: "LAB_TECHNICIAN" },
-                { label: "Quản trị viên hệ thống (ADMIN)", value: "ADMIN" },
               ]}
             />
           </Form.Item>
@@ -552,34 +645,56 @@ function AdminUsersSection() {
             <Radio.Group>
               <Radio value="Nam">Nam</Radio>
               <Radio value="Nữ">Nữ</Radio>
-              <Radio value="Khác">Khác</Radio>
             </Radio.Group>
           </Form.Item>
 
-          <div
-            style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "24px" }}
-          >
-            <Button onClick={() => setCreateModalOpen(false)}>Hủy</Button>
-            <Button type="primary" htmlType="submit">
-              Xác Nhận Tạo
+          <div className={styles.formActions}>
+            <Button disabled={pending} onClick={() => setCreateModalOpen(false)}>
+              Hủy
+            </Button>
+            <Button disabled={pending} type="primary" htmlType="submit">
+              Xác nhận tạo
             </Button>
           </div>
         </Form>
-      </Modal>
+      </AdminFormModal>
 
       {/* EDIT STAFF DRAWER */}
-      <Drawer
-        title="Chỉnh Sửa Thông Tin Nhân Viên"
+      <AdminFormModal
+        pending={pending}
+        isPending={isPending}
+        centered
+        className={styles.dialog}
+        width={760}
+        title="Chỉnh sửa thông tin nhân viên"
         open={!!editingUser}
-        onClose={() => setEditingUser(null)}
-        width={420}
-        destroyOnClose
+        onCancel={() => setEditingUser(null)}
+        footer={null}
+        destroyOnHidden
       >
-        <Form form={editForm} layout="vertical" onFinish={(vals) => void handleUpdateStaff(vals)}>
+        <Form
+          className={styles.formGrid}
+          key={editingUser?.id || "edit-user"}
+          preserve={false}
+          initialValues={
+            editingUser
+              ? {
+                  name: editingUser.name,
+                  phone: editingUser.phone,
+                  role: editingUser.role,
+                  nationalId: editingUser.nationalId,
+                  gender: editingUser.gender,
+                  isActive: editingUser.isActive,
+                }
+              : undefined
+          }
+          layout="vertical"
+          onFinish={(vals) => void handleUpdateStaff(vals)}
+        >
           <Form.Item
             name="name"
             label="Họ và tên"
-            rules={[{ required: true, message: "Vui lòng nhập họ tên" }]}
+            rules={[{ required: true, whitespace: true, message: "Vui lòng nhập họ tên" }]}
           >
             <Input />
           </Form.Item>
@@ -587,10 +702,18 @@ function AdminUsersSection() {
           <Form.Item
             name="role"
             label="Vai trò hệ thống"
+            extra={
+              editingUser?.role === "PATIENT" || editingUser?.accountOrigin === "PATIENT"
+                ? "Vai trò Patient cố định theo nguồn gốc tài khoản."
+                : "Dùng thao tác Đổi vai trò trong danh sách để kiểm tra bàn giao và xác nhận riêng."
+            }
             rules={[{ required: true, message: "Vui lòng chọn vai trò" }]}
           >
             <Select
+              disabled
               options={[
+                { label: "Bệnh nhân (PATIENT)", value: "PATIENT" },
+                { label: "Nhân viên cấp cứu", value: "EMERGENCY_STAFF" },
                 { label: "Bác sĩ (DOCTOR)", value: "DOCTOR" },
                 { label: "Điều dưỡng (NURSE)", value: "NURSE" },
                 { label: "Lễ tân tiếp đón (RECEPTIONIST)", value: "RECEPTIONIST" },
@@ -600,47 +723,201 @@ function AdminUsersSection() {
             />
           </Form.Item>
 
-          <Form.Item name="phone" label="Số điện thoại">
+          <Form.Item
+            name="phone"
+            label="Số điện thoại"
+            rules={[{ required: true, whitespace: true, message: "Vui lòng nhập số điện thoại." }]}
+          >
             <Input />
           </Form.Item>
 
-          <Form.Item name="nationalId" label="Số CCCD">
+          <Form.Item
+            name="nationalId"
+            label="Số CCCD"
+            rules={[{ required: true, whitespace: true, message: "Vui lòng nhập số CCCD." }]}
+          >
             <Input />
           </Form.Item>
 
-          <Form.Item name="gender" label="Giới tính">
+          <Form.Item
+            name="gender"
+            label="Giới tính"
+            rules={[
+              {
+                required: true,
+                type: "enum",
+                enum: ["Nam", "Nữ"],
+                message: "Vui lòng chọn Nam hoặc Nữ.",
+              },
+            ]}
+          >
             <Radio.Group>
               <Radio value="Nam">Nam</Radio>
               <Radio value="Nữ">Nữ</Radio>
-              <Radio value="Khác">Khác</Radio>
             </Radio.Group>
           </Form.Item>
 
-          <Form.Item name="isActive" label="Trạng thái tài khoản" valuePropName="checked">
-            <Switch checkedChildren="Hoạt động" unCheckedChildren="Khóa" />
+          <Form.Item
+            name="isActive"
+            label="Trạng thái tài khoản"
+            valuePropName="checked"
+            rules={[
+              { required: true, type: "boolean", message: "Vui lòng chọn trạng thái tài khoản." },
+            ]}
+          >
+            <Switch
+              disabled={editingUser?.id === identity.id}
+              checkedChildren="Hoạt động"
+              unCheckedChildren="Khóa"
+            />
           </Form.Item>
 
-          <div
-            style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "24px" }}
-          >
-            <Button onClick={() => setEditingUser(null)}>Hủy</Button>
-            <Button type="primary" htmlType="submit">
-              Lưu Thay Đổi
+          <div className={styles.formActions}>
+            <Button disabled={pending} onClick={() => setEditingUser(null)}>
+              Hủy
+            </Button>
+            <Button disabled={pending} type="primary" htmlType="submit">
+              Lưu thay đổi
             </Button>
           </div>
         </Form>
-      </Drawer>
+      </AdminFormModal>
+
+      <AdminFormModal
+        pending={pending}
+        isPending={isPending}
+        centered
+        className={styles.dialog}
+        width={640}
+        title={
+          selectedRole === "ADMIN" ? "Xác nhận cấp quyền quản trị" : "Thay đổi vai trò nhân viên"
+        }
+        open={!!roleUser}
+        onCancel={() => {
+          if (!roleSaving) setRoleUser(null);
+        }}
+        closable={!roleSaving}
+        mask={{ closable: !roleSaving }}
+        keyboard={!roleSaving}
+        footer={null}
+        destroyOnHidden
+      >
+        <p>
+          <strong>{roleUser?.name}</strong> · {roleUser?.email}
+        </p>
+        <p>Vai trò hiện tại: {roleUser ? ROLE_LABELS[roleUser.role] || roleUser.role : ""}</p>
+        <Form
+          key={roleUser?.id || "role-change"}
+          layout="vertical"
+          onFinish={(values) => void handleRoleChange(values)}
+          disabled={roleSaving}
+          onValuesChange={(_changed, values: RoleChangeFormValues) => {
+            setRoleError("");
+            setSelectedRole(values.role);
+          }}
+        >
+          {roleError && (
+            <Alert
+              type="error"
+              showIcon
+              title="Chưa đổi được vai trò"
+              description={roleError}
+              style={{ marginBottom: 16 }}
+            />
+          )}
+          <Form.Item
+            name="role"
+            label="Vai trò mới"
+            rules={[{ required: true, message: "Chọn vai trò mới." }]}
+          >
+            <Select
+              placeholder="Chọn vai trò mới"
+              options={["DOCTOR", "NURSE", "RECEPTIONIST", "LAB_TECHNICIAN", "ADMIN"]
+                .filter((role) => role !== roleUser?.role)
+                .map((value) => ({ value, label: ROLE_LABELS[value] }))}
+            />
+          </Form.Item>
+          {selectedRole === "ADMIN" && (
+            <Alert
+              type="warning"
+              showIcon
+              title="Cấp quyền quản trị hệ thống"
+              description="Người này sẽ có quyền quản lý tài khoản, phân quyền và cấu hình. Chỉ xác nhận khi đã được phân công làm quản trị viên."
+              style={{ marginBottom: 16 }}
+            />
+          )}
+          <Form.Item
+            name="roleChangeReason"
+            label="Lý do thay đổi"
+            rules={[{ required: true, whitespace: true, message: "Nhập lý do thay đổi vai trò." }]}
+          >
+            <Input.TextArea rows={3} maxLength={1000} showCount />
+          </Form.Item>
+          <Form.Item
+            name="handoverConfirmed"
+            valuePropName="checked"
+            rules={[
+              {
+                validator: (_, value) =>
+                  value === true
+                    ? Promise.resolve()
+                    : Promise.reject(new Error("Cần xác nhận đã bàn giao.")),
+              },
+            ]}
+          >
+            <Checkbox>
+              Tôi đã đối soát việc bàn giao lịch trực, ca đang xử lý và thông báo cho nhân viên. KTV
+              đã lưu hoặc bàn giao phần kết quả đang nhập.
+            </Checkbox>
+          </Form.Item>
+          {selectedRole === "ADMIN" && (
+            <Form.Item
+              name="confirmAdminGrant"
+              valuePropName="checked"
+              rules={[
+                {
+                  validator: (_, value) =>
+                    value === true
+                      ? Promise.resolve()
+                      : Promise.reject(new Error("Cần xác nhận cấp quyền Admin.")),
+                },
+              ]}
+            >
+              <Checkbox>Tôi xác nhận cấp quyền Admin cho nhân viên này.</Checkbox>
+            </Form.Item>
+          )}
+          <Alert
+            type="info"
+            showIcon
+            title="Điều kiện áp dụng"
+            description="Hệ thống kiểm tra lại công việc phụ thuộc. Đổi quyền thành công sẽ thu hồi phiên và yêu cầu đăng nhập lại; không tự hủy lịch hoặc chuyển ca bệnh."
+          />
+          <div className={styles.formActions}>
+            <Button disabled={pending || roleSaving} onClick={() => setRoleUser(null)}>
+              Hủy
+            </Button>
+            <Button disabled={pending} loading={roleSaving} type="primary" htmlType="submit">
+              {selectedRole === "ADMIN" ? "Xác nhận cấp quyền Admin" : "Xác nhận đổi vai trò"}
+            </Button>
+          </div>
+        </Form>
+      </AdminFormModal>
 
       {/* RESET PASSWORD MODAL */}
-      <Modal
-        title={`Đặt Lại Mật Khẩu: ${resettingUser?.name || ""}`}
+      <AdminFormModal
+        pending={pending}
+        isPending={isPending}
+        centered
+        className={styles.dialog}
+        width={560}
+        title={`Đặt lại mật khẩu: ${resettingUser?.name || ""}`}
         open={!!resettingUser}
         onCancel={() => setResettingUser(null)}
         footer={null}
-        destroyOnClose
+        destroyOnHidden
       >
         <Alert
-          message="Lưu ý bảo mật"
+          title="Lưu ý bảo mật"
           description="Đổi mật khẩu sẽ lập tức thu hồi mọi phiên làm việc cũ của nhân viên này trên tất cả thiết bị."
           type="warning"
           showIcon
@@ -662,16 +939,16 @@ function AdminUsersSection() {
             <Input.Password placeholder="Nhập mật khẩu mới" />
           </Form.Item>
 
-          <div
-            style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "24px" }}
-          >
-            <Button onClick={() => setResettingUser(null)}>Hủy</Button>
-            <Button type="primary" danger htmlType="submit">
-              Xác Nhận Đổi
+          <div className={styles.formActions}>
+            <Button disabled={pending} onClick={() => setResettingUser(null)}>
+              Hủy
+            </Button>
+            <Button disabled={pending} type="primary" danger htmlType="submit">
+              Xác nhận đổi
             </Button>
           </div>
         </Form>
-      </Modal>
+      </AdminFormModal>
     </>
   );
 }
@@ -680,16 +957,94 @@ function AdminUsersSection() {
 // 3. DEPARTMENTS SECTION
 // -------------------------------------------------------------
 function AdminDepartmentsSection() {
+  const { message } = App.useApp();
+  const { pending, guard, isPending } = useAdminMutation();
+  const [departmentTab, setDepartmentTab] = useAdminSessionState("departments.tab", "managed");
+  const [managedPage, setManagedPage] = useAdminSessionState("departments.page.managed", 1);
+  const [archivedPage, setArchivedPage] = useAdminSessionState("departments.page.archived", 1);
+  const archivedView = departmentTab === "archived";
   const [modalOpen, setModalOpen] = useState(false);
   const [editingDept, setEditingDept] = useState<AdminDepartmentItem | null>(null);
 
-  const [form] = Form.useForm<DepartmentFormValues>();
-  const { data: departments, loading, refresh } = useAdminData(adminActions.getDepartments, 30_000);
+  const {
+    data: departments,
+    loading,
+    error,
+    refresh,
+  } = useAdminData(
+    archivedView ? adminActions.getArchivedDepartments : adminActions.getDepartments,
+    30_000,
+    departmentTab
+  );
 
-  const handleSaveDepartment = async (values: DepartmentFormValues) => {
+  const [closure, setClosure] = useState<{
+    room: AdminDepartmentItem;
+    archive: boolean;
+    check?: Awaited<ReturnType<typeof adminActions.checkDepartmentClosure>>;
+    error?: string;
+  } | null>(null);
+  const [closureLoading, setClosureLoading] = useState(false);
+  const openClosure = async (room: AdminDepartmentItem, archive = false) => {
+    setClosure({ room, archive });
+    setClosureLoading(true);
+    try {
+      const check = await adminActions.checkDepartmentClosure(room.id);
+      setClosure({ room, archive, check });
+    } catch (error) {
+      setClosure({ room, archive, error: adminErrorMessage(error) });
+    } finally {
+      setClosureLoading(false);
+    }
+  };
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const confirmClosure = guard(async () => {
+    if (!closure?.check?.canPause) return;
+    setDeletingId(closure.room.id);
+    try {
+      if (closure.archive) await adminActions.deleteDepartment(closure.room.id);
+      else await adminActions.updateDepartment(closure.room.id, { isActive: false });
+      message.success(
+        closure.archive ? "Đã lưu trữ phòng. Lịch sử được giữ nguyên." : "Đã tạm dừng phòng."
+      );
+      setClosure(null);
+      await refresh();
+    } catch (error) {
+      message.error(adminErrorMessage(error));
+      await openClosure(closure.room, closure.archive);
+    } finally {
+      setDeletingId(null);
+    }
+  });
+  const restoreRoom = guard(async (room: AdminDepartmentItem) => {
+    setDeletingId(room.id);
+    try {
+      await adminActions.restoreDepartment(room.id);
+      message.success("Đã khôi phục phòng về Tạm dừng. Xem tại tab Đang quản lý.");
+      await refresh();
+    } catch (error) {
+      message.error(adminErrorMessage(error));
+    } finally {
+      setDeletingId(null);
+    }
+  });
+  const resumeRoom = guard(async (room: AdminDepartmentItem) => {
+    setDeletingId(room.id);
+    try {
+      await adminActions.updateDepartment(room.id, { isActive: true });
+      message.success("Đã mở lại phòng. Hãy phân ca trước khi tiếp nhận bệnh nhân.");
+      await refresh();
+    } catch (error) {
+      message.error(adminErrorMessage(error));
+    } finally {
+      setDeletingId(null);
+    }
+  });
+
+  const handleSaveDepartment = guard(async (values: DepartmentFormValues) => {
     try {
       if (editingDept) {
-        await adminActions.updateDepartment(editingDept.id, values);
+        const { isActive: _status, ...details } = values;
+        await adminActions.updateDepartment(editingDept.id, details);
         message.success("Cập nhật phòng khám thành công!");
       } else {
         await adminActions.createDepartment({
@@ -704,14 +1059,11 @@ function AdminDepartmentsSection() {
       }
       setModalOpen(false);
       setEditingDept(null);
-      form.resetFields();
       void refresh();
     } catch (err: unknown) {
-      const errorCandidate = err as { response?: { data?: { message?: string } } };
-      const msg = errorCandidate.response?.data?.message || "Lỗi khi lưu phòng khám.";
-      message.error(msg);
+      message.error(adminErrorMessage(err));
     }
-  };
+  });
 
   const columns: ColumnsType<AdminDepartmentItem> = [
     {
@@ -725,115 +1077,254 @@ function AdminDepartmentsSection() {
       title: "Tên phòng / khoa",
       dataIndex: "name",
       key: "name",
+      width: 260,
       render: (name: string) => <strong>{name}</strong>,
     },
     {
       title: "Loại phòng",
       dataIndex: "roomType",
       key: "roomType",
-      render: (type: string) => ROOM_TYPE_LABELS[type] || type,
+      width: 160,
+      render: (type: string) => roomTypeLabel(type),
     },
     {
       title: "Tầng",
       dataIndex: "floor",
       key: "floor",
+      width: 80,
       render: (floor: number) => `Tầng ${floor}`,
     },
     {
       title: "Thời gian phục vụ TB",
       dataIndex: "avgServiceTimeMin",
       key: "avgServiceTimeMin",
+      width: 130,
       render: (min: number) => `${min} phút`,
     },
     {
       title: "Định mức tối đa / ca",
       dataIndex: "maxQuotaPerSlot",
       key: "maxQuotaPerSlot",
+      width: 140,
       render: (q: number) => `${q} bệnh nhân`,
     },
     {
       title: "Trạng thái",
       dataIndex: "isActive",
       key: "isActive",
-      render: (active: boolean) =>
-        active ? (
+      width: 150,
+      render: (active: boolean, record) =>
+        record.archivedAt ? (
+          <Badge status="default" text="Đã lưu trữ" />
+        ) : active ? (
           <Badge status="success" text="Hoạt động" />
         ) : (
-          <Badge status="default" text="Tạm đóng" />
+          <Badge status="default" text="Tạm dừng" />
         ),
     },
     {
       title: "Thao tác",
       key: "actions",
-      render: (_, record) => (
-        <Button
-          size="small"
-          onClick={() => {
-            setEditingDept(record);
-            form.setFieldsValue({
-              code: record.code,
-              name: record.name,
-              roomType: record.roomType,
-              floor: record.floor,
-              avgServiceTimeMin: record.avgServiceTimeMin,
-              maxQuotaPerSlot: record.maxQuotaPerSlot,
-              isActive: record.isActive,
-            });
-            setModalOpen(true);
-          }}
-        >
-          Sửa
-        </Button>
-      ),
+      width: 270,
+      render: (_, record) =>
+        archivedView ? (
+          <Popconfirm
+            title={`Khôi phục phòng ${record.code}?`}
+            description="Phòng sẽ trở về Tạm dừng. Cần mở lại và phân ca phù hợp trước khi tiếp nhận bệnh nhân mới."
+            onConfirm={() => restoreRoom(record)}
+            okText="Xác nhận khôi phục"
+            cancelText="Giữ lưu trữ"
+          >
+            <Button
+              size="small"
+              loading={deletingId === record.id}
+              disabled={pending || deletingId !== null}
+            >
+              Khôi phục
+            </Button>
+          </Popconfirm>
+        ) : (
+          <div className={styles.actionButtons}>
+            <Button
+              disabled={pending}
+              size="small"
+              onClick={() => {
+                setEditingDept(record);
+                setModalOpen(true);
+              }}
+            >
+              Sửa
+            </Button>
+            {record.isActive ? (
+              <Button
+                size="small"
+                disabled={
+                  pending || ["P.001", "P.101"].includes(record.code) || deletingId !== null
+                }
+                onClick={() => void openClosure(record)}
+              >
+                Tạm dừng
+              </Button>
+            ) : (
+              <Popconfirm
+                title={`Mở lại phòng ${record.code}?`}
+                description="Sau khi mở lại, cần phân ca phù hợp để vận hành."
+                onConfirm={() => resumeRoom(record)}
+                okText="Mở lại"
+                cancelText="Giữ lại"
+              >
+                <Button size="small" disabled={pending || deletingId !== null}>
+                  Mở lại
+                </Button>
+              </Popconfirm>
+            )}
+            <Button
+              size="small"
+              danger
+              disabled={
+                pending ||
+                record.isActive ||
+                ["P.001", "P.101"].includes(record.code) ||
+                deletingId !== null
+              }
+              onClick={() => void openClosure(record, true)}
+            >
+              Lưu trữ
+            </Button>
+          </div>
+        ),
     },
   ];
 
   return (
     <>
-      <div className={styles.breadcrumb}>
-        Quản trị hệ thống › Danh mục buồng khám & cận lâm sàng
-      </div>
       <div className={styles.pageHeading}>
         <div>
-          <h1>Danh Mục Khoa & Buồng Khám</h1>
+          <h1>Khoa và phòng khám</h1>
           <p>
             Cấu hình buồng khám lâm sàng, phòng xét nghiệm, chụp chiếu và chỉ tiêu tiếp nhận định
             mức.
           </p>
         </div>
         <Button
+          disabled={pending}
           type="primary"
           onClick={() => {
             setEditingDept(null);
-            form.resetFields();
             setModalOpen(true);
           }}
         >
-          + Thêm Buồng Khám Mới
+          Thêm phòng khám mới
         </Button>
       </div>
 
+      <Tabs
+        activeKey={departmentTab}
+        onChange={(key) => {
+          if (!isPending()) setDepartmentTab(key);
+        }}
+        items={[
+          { key: "managed", label: "Đang quản lý" },
+          { key: "archived", label: "Đã lưu trữ" },
+        ]}
+      />
+      {archivedView && (
+        <p>Khôi phục đưa phòng về Tạm dừng; hồ sơ và lịch sử vẫn được giữ nguyên.</p>
+      )}
+      <AdminLoadError error={error} refresh={refresh} />
       <div className={styles.tableCard}>
+        <AdminPanelHeading
+          title="Danh sách khoa và phòng"
+          meta={
+            departments
+              ? `${departments.length} khoa/phòng`
+              : loading
+                ? "Đang tải danh sách"
+                : "Chưa tải được danh sách"
+          }
+        />
+        <p className={styles.tableHint}>Cuộn ngang để xem đầy đủ các cột.</p>
         <Table
+          scroll={{ x: 1000 }}
+          tableLayout="fixed"
           rowKey="id"
-          columns={columns}
+          columns={
+            archivedView
+              ? [
+                  ...columns.slice(0, -1),
+                  {
+                    title: "Thời điểm lưu trữ",
+                    dataIndex: "archivedAt",
+                    key: "archivedAt",
+                    width: 190,
+                    render: (value: string) =>
+                      value
+                        ? new Intl.DateTimeFormat("vi-VN", {
+                            timeZone: "Asia/Ho_Chi_Minh",
+                            dateStyle: "short",
+                            timeStyle: "short",
+                          }).format(new Date(value))
+                        : "—",
+                  },
+                  columns[columns.length - 1],
+                ]
+              : columns
+          }
+          locale={{
+            emptyText: error
+              ? "Dữ liệu chưa tải được."
+              : archivedView
+                ? "Chưa có phòng đã lưu trữ."
+                : "Chưa có khoa/phòng.",
+          }}
           dataSource={departments || []}
           loading={loading}
-          pagination={{ pageSize: 15 }}
+          pagination={{
+            ...ADMIN_LIST_PAGINATION,
+            current: departments
+              ? Math.min(
+                  archivedView ? archivedPage : managedPage,
+                  Math.max(1, Math.ceil(departments.length / ADMIN_LIST_PAGINATION.pageSize))
+                )
+              : archivedView
+                ? archivedPage
+                : managedPage,
+            onChange: archivedView ? setArchivedPage : setManagedPage,
+          }}
         />
       </div>
 
-      <Modal
-        title={editingDept ? `Chỉnh Sửa Phòng: ${editingDept.code}` : "Thêm Buồng Khám Mới"}
+      <AdminFormModal
+        pending={pending}
+        isPending={isPending}
+        centered
+        className={styles.dialog}
+        width={760}
+        title={editingDept ? `Chỉnh sửa phòng: ${editingDept.code}` : "Thêm phòng khám mới"}
         open={modalOpen}
         onCancel={() => {
           setModalOpen(false);
           setEditingDept(null);
         }}
         footer={null}
-        destroyOnClose
+        destroyOnHidden
       >
-        <Form form={form} layout="vertical" onFinish={(vals) => void handleSaveDepartment(vals)}>
+        <Form
+          className={styles.formGrid}
+          key={editingDept?.id || "new-department"}
+          initialValues={
+            editingDept
+              ? {
+                  ...editingDept,
+                  roomType: ["IMAGING", "PARACLINICAL"].includes(editingDept.roomType)
+                    ? "LABORATORY"
+                    : editingDept.roomType,
+                }
+              : { floor: 1, avgServiceTimeMin: 15, maxQuotaPerSlot: 40 }
+          }
+          layout="vertical"
+          onFinish={(vals) => void handleSaveDepartment(vals)}
+        >
           {!editingDept && (
             <Form.Item
               name="code"
@@ -857,38 +1348,24 @@ function AdminDepartmentsSection() {
             label="Loại phòng chức năng"
             rules={[{ required: true, message: "Vui lòng chọn loại phòng" }]}
           >
-            <Select
-              options={[
-                { label: "Phòng khám tư vấn (CONSULTATION)", value: "CONSULTATION" },
-                { label: "Phòng cận lâm sàng (PARACLINICAL)", value: "PARACLINICAL" },
-                { label: "Phòng cấp cứu khẩn (EMERGENCY)", value: "EMERGENCY" },
-                { label: "Buồng sàng lọc (TRIAGE)", value: "TRIAGE" },
-              ]}
-            />
+            <Select options={ROOM_TYPE_OPTIONS} />
           </Form.Item>
 
           <Form.Item name="floor" label="Tầng">
-            <InputNumber min={0} max={20} style={{ width: "100%" }} defaultValue={1} />
+            <InputNumber min={0} max={20} style={{ width: "100%" }} />
           </Form.Item>
 
           <Form.Item name="avgServiceTimeMin" label="Thời gian phục vụ TB (phút)">
-            <InputNumber min={1} max={120} style={{ width: "100%" }} defaultValue={15} />
+            <InputNumber min={1} max={120} style={{ width: "100%" }} />
           </Form.Item>
 
           <Form.Item name="maxQuotaPerSlot" label="Định mức tiếp nhận tối đa / ca">
-            <InputNumber min={1} max={200} style={{ width: "100%" }} defaultValue={40} />
+            <InputNumber min={1} max={200} style={{ width: "100%" }} />
           </Form.Item>
 
-          {editingDept && (
-            <Form.Item name="isActive" label="Trạng thái hoạt động" valuePropName="checked">
-              <Switch checkedChildren="Mở cửa" unCheckedChildren="Đóng cửa" />
-            </Form.Item>
-          )}
-
-          <div
-            style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "24px" }}
-          >
+          <div className={styles.formActions}>
             <Button
+              disabled={pending}
               onClick={() => {
                 setModalOpen(false);
                 setEditingDept(null);
@@ -896,12 +1373,103 @@ function AdminDepartmentsSection() {
             >
               Hủy
             </Button>
-            <Button type="primary" htmlType="submit">
-              Lưu Cấu Hình
+            <Button disabled={pending} type="primary" htmlType="submit">
+              Lưu cấu hình
             </Button>
           </div>
         </Form>
-      </Modal>
+      </AdminFormModal>
+      <AdminFormModal
+        pending={pending}
+        isPending={isPending}
+        centered
+        className={styles.dialog}
+        width={640}
+        open={!!closure}
+        title={
+          closure
+            ? (closure.archive ? "Lưu trữ phòng " : "Tạm dừng phòng ") + closure.room.code
+            : ""
+        }
+        onCancel={() => {
+          if (!deletingId && !closureLoading) setClosure(null);
+        }}
+        footer={null}
+        destroyOnHidden
+      >
+        {closureLoading ? (
+          <Skeleton active />
+        ) : closure?.error ? (
+          <Alert
+            type="error"
+            title="Chưa kiểm tra được điều kiện"
+            description={closure.error}
+            action={
+              <Button
+                disabled={pending}
+                onClick={() => void openClosure(closure.room, closure.archive)}
+              >
+                Thử lại
+              </Button>
+            }
+          />
+        ) : (
+          closure?.check && (
+            <>
+              <Alert
+                type={closure.check.canPause ? "info" : "warning"}
+                title={
+                  closure.check.canPause
+                    ? "Đủ điều kiện để xác nhận"
+                    : "Chưa thể thay đổi trạng thái"
+                }
+                description={
+                  closure.check.canPause ? (
+                    closure.archive ? (
+                      "Phòng sẽ ẩn khỏi danh mục vận hành. Hồ sơ, kết quả và lịch sử vẫn được giữ."
+                    ) : (
+                      "Phòng sẽ ngừng nhận phân ca, bệnh nhân và chỉ định mới."
+                    )
+                  ) : (
+                    <ul>
+                      {closure.check.blockers.map((item) => (
+                        <li key={item}>{item}</li>
+                      ))}
+                    </ul>
+                  )
+                }
+              />
+              {!!closure.check.schedules.length && (
+                <Button
+                  disabled={pending}
+                  href={`/dashboard/admin/schedules?department=${encodeURIComponent(closure.room.code)}&date=${closure.check.schedules[0].date}`}
+                  style={{ marginTop: 16 }}
+                >
+                  Kiểm tra lịch trực
+                </Button>
+              )}
+              <p>Hệ thống sẽ kiểm tra lại điều kiện khi bạn xác nhận.</p>
+            </>
+          )
+        )}
+        <div className={styles.formActions}>
+          <Button
+            disabled={pending || !!deletingId || closureLoading}
+            onClick={() => setClosure(null)}
+          >
+            Quay lại
+          </Button>
+          <Button
+            type="primary"
+            danger={closure?.archive}
+            disabled={pending || closureLoading || !closure?.check?.canPause}
+            loading={!!deletingId}
+            onClick={() => void confirmClosure()}
+          >
+            {closure?.archive ? "Xác nhận lưu trữ" : "Xác nhận tạm dừng"}
+          </Button>
+        </div>
+      </AdminFormModal>
     </>
   );
 }
@@ -910,7 +1478,12 @@ function AdminDepartmentsSection() {
 // 4. SCHEDULES SECTION (DOCTORS & RECEPTION DESKS)
 // -------------------------------------------------------------
 function AdminSchedulesSection() {
-  const [scheduleTab, setScheduleTab] = useState<"doctor" | "reception">("doctor");
+  const { message } = App.useApp();
+  const { pending, guard, isPending } = useAdminMutation();
+  const [scheduleTab, setScheduleTab] = useAdminSessionState<"doctor" | "reception">(
+    "schedules.tab",
+    "doctor"
+  );
 
   // Doctor schedules state
   const [doctorModalOpen, setDoctorModalOpen] = useState(false);
@@ -937,7 +1510,7 @@ function AdminSchedulesSection() {
     (d) => d.roomType === "CONSULTATION" && d.isActive
   );
 
-  const handleCreateDoctorSchedule = async (values: ScheduleFormValues) => {
+  const handleCreateDoctorSchedule = guard(async (values: ScheduleFormValues) => {
     try {
       await adminActions.createSchedule({
         doctorId: values.doctorId,
@@ -951,25 +1524,21 @@ function AdminSchedulesSection() {
       doctorForm.resetFields();
       void schedulesState.refresh();
     } catch (err: unknown) {
-      const errorCandidate = err as { response?: { data?: { message?: string } } };
-      const msg = errorCandidate.response?.data?.message || "Lỗi khi phân ca trực bác sĩ.";
-      message.error(msg);
+      message.error(adminErrorMessage(err));
     }
-  };
+  });
 
-  const handleDeleteDoctorSchedule = async (id: string) => {
+  const handleDeleteDoctorSchedule = guard(async (id: string) => {
     try {
       await adminActions.deleteSchedule(id);
       message.success("Đã hủy phân công ca trực bác sĩ.");
       void schedulesState.refresh();
     } catch (err: unknown) {
-      const errorCandidate = err as { response?: { data?: { message?: string } } };
-      const msg = errorCandidate.response?.data?.message || "Không thể hủy ca trực.";
-      message.error(msg);
+      message.error(adminErrorMessage(err));
     }
-  };
+  });
 
-  const handleCreateReceptionShift = async (values: ReceptionShiftFormValues) => {
+  const handleCreateReceptionShift = guard(async (values: ReceptionShiftFormValues) => {
     try {
       await adminActions.createReceptionShift({
         receptionistId: values.receptionistId,
@@ -982,216 +1551,168 @@ function AdminSchedulesSection() {
       receptionForm.resetFields();
       void receptionShiftsState.refresh();
     } catch (err: unknown) {
-      const errorCandidate = err as { response?: { data?: { message?: string } } };
-      const msg = errorCandidate.response?.data?.message || "Lỗi khi phân quầy tiếp đón.";
-      message.error(msg);
+      message.error(adminErrorMessage(err));
     }
-  };
+  });
 
-  const handleDeleteReceptionShift = async (id: string) => {
+  const handleDeleteReceptionShift = guard(async (id: string) => {
     try {
       await adminActions.deleteReceptionShift(id);
       message.success("Đã hủy phân công quầy tiếp đón.");
       void receptionShiftsState.refresh();
     } catch (err: unknown) {
-      const errorCandidate = err as { response?: { data?: { message?: string } } };
-      const msg = errorCandidate.response?.data?.message || "Không thể hủy ca quầy.";
-      message.error(msg);
+      message.error(adminErrorMessage(err));
     }
-  };
+  });
 
-  const doctorColumns: ColumnsType<AdminScheduleItem> = [
-    {
-      title: "Ngày trực",
-      dataIndex: "shiftDate",
-      key: "shiftDate",
-      render: (d: string) => new Date(d).toLocaleDateString("vi-VN"),
-    },
-    {
-      title: "Ca trực",
-      dataIndex: "shiftType",
-      key: "shiftType",
-      render: (type: string) => (
-        <Tag color={type === "MORNING" ? "gold" : "blue"}>
-          {type === "MORNING" ? "Ca Sáng (07:00 - 11:30)" : "Ca Chiều (13:00 - 17:00)"}
-        </Tag>
-      ),
-    },
-    {
-      title: "Bác sĩ phụ trách",
-      dataIndex: "doctorName",
-      key: "doctorName",
-      render: (name: string, record) => (
-        <div>
-          <strong>{name}</strong>
-          <div style={{ fontSize: "12px", color: "#64748b" }}>{record.doctorEmail}</div>
-        </div>
-      ),
-    },
-    {
-      title: "Phòng khám",
-      dataIndex: "departmentName",
-      key: "departmentName",
-      render: (name: string, record) => (
-        <span>
-          <Tag color="cyan">{record.departmentCode}</Tag> {name}
-        </span>
-      ),
-    },
-    {
-      title: "Quota lượt khám",
-      dataIndex: "maxQuota",
-      key: "maxQuota",
-      render: (q: number) => `${q} bệnh nhân`,
-    },
-    {
-      title: "Thao tác",
-      key: "actions",
-      render: (_, record) => (
-        <Popconfirm
-          title="Hủy ca trực này?"
-          description="Bác sĩ sẽ không còn phụ trách phòng khám trong ca này."
-          onConfirm={() => void handleDeleteDoctorSchedule(record.id)}
-          okText="Đồng ý"
-          cancelText="Hủy"
-        >
-          <Button size="small" danger>
-            Hủy phân công
-          </Button>
-        </Popconfirm>
-      ),
-    },
-  ];
-
-  const receptionColumns: ColumnsType<ReceptionShiftItem> = [
-    {
-      title: "Ngày trực",
-      dataIndex: "businessDate",
-      key: "businessDate",
-      render: (d: string) => new Date(d).toLocaleDateString("vi-VN"),
-    },
-    {
-      title: "Ca trực",
-      dataIndex: "shiftType",
-      key: "shiftType",
-      render: (type: string) => (
-        <Tag color={type === "MORNING" ? "gold" : "blue"}>
-          {type === "MORNING" ? "Ca Sáng (07:00 - 11:30)" : "Ca Chiều (13:00 - 17:00)"}
-        </Tag>
-      ),
-    },
-    {
-      title: "Mã Quầy Sảnh",
-      dataIndex: "deskCode",
-      key: "deskCode",
-      render: (code: string) => <Tag color="purple">Quầy {code}</Tag>,
-    },
-    {
-      title: "Lễ tân phụ trách",
-      key: "receptionist",
-      render: (_, record) => (
-        <div>
-          <strong>{record.receptionist?.name || "Lễ tân"}</strong>
-          <div style={{ fontSize: 12, color: "#64748b" }}>
-            {record.receptionist?.email || record.receptionistId}
-          </div>
-        </div>
-      ),
-    },
-    {
-      title: "Trạng thái quầy",
-      dataIndex: "acceptingCalls",
-      key: "acceptingCalls",
-      render: (accepting: boolean) =>
-        accepting ? (
-          <Badge status="success" text="Đang tiếp nhận số" />
-        ) : (
-          <Badge status="default" text="Tạm ngưng" />
-        ),
-    },
-    {
-      title: "Thao tác",
-      key: "actions",
-      render: (_, record) => (
-        <Popconfirm
-          title="Hủy phân ca quầy này?"
-          description="Lễ tân sẽ không còn phụ trách quầy tiếp đón trong ca này."
-          onConfirm={() => void handleDeleteReceptionShift(record.id)}
-          okText="Đồng ý"
-          cancelText="Hủy"
-        >
-          <Button size="small" danger>
-            Hủy phân công
-          </Button>
-        </Popconfirm>
-      ),
-    },
-  ];
+  const boardState = scheduleTab === "doctor" ? schedulesState : receptionShiftsState;
+  const shifts =
+    scheduleTab === "doctor"
+      ? (schedulesState.data ?? []).map((record) => ({
+          id: record.id,
+          date: record.shiftDate.slice(0, 10),
+          summary: record.doctor?.name ?? record.doctorName ?? "Bác sĩ",
+          type: record.shiftType,
+          station: record.department?.code ?? record.departmentCode ?? record.departmentId,
+          stationLabel:
+            [
+              record.department?.code ?? record.departmentCode,
+              record.department?.name ?? record.departmentName,
+            ]
+              .filter(Boolean)
+              .join(" · ") || "Phòng khám",
+          content: (
+            <>
+              <strong>{record.doctor?.name ?? record.doctorName ?? "Bác sĩ"}</strong>
+              <small>{record.doctor?.email ?? record.doctorEmail}</small>
+              <span>Định mức: {record.maxQuota} lượt</span>
+              {isPastAdminShift(record.shiftDate, record.shiftType) ? (
+                <small>Ca đã kết thúc — không thể hủy phân công.</small>
+              ) : (
+                <Popconfirm
+                  title="Hủy ca trực này?"
+                  description="Bác sĩ sẽ không còn phụ trách phòng khám trong ca này."
+                  onConfirm={() => handleDeleteDoctorSchedule(record.id)}
+                  okText="Đồng ý"
+                  cancelText="Hủy"
+                >
+                  <Button disabled={pending} danger>
+                    Hủy phân công
+                  </Button>
+                </Popconfirm>
+              )}
+            </>
+          ),
+        }))
+      : (receptionShiftsState.data ?? []).map((record) => ({
+          id: record.id,
+          date: record.businessDate.slice(0, 10),
+          summary: record.receptionist?.name || "Lễ tân",
+          type: record.shiftType,
+          station: record.deskCode,
+          stationLabel: `Quầy ${record.deskCode}`,
+          content: (
+            <>
+              <strong>{record.receptionist?.name || "Lễ tân"}</strong>
+              <small>{record.receptionist?.email || record.receptionistId}</small>
+              <Badge
+                status={record.acceptingCalls ? "success" : "default"}
+                text={record.acceptingCalls ? "Đang tiếp nhận số" : "Tạm ngưng"}
+              />
+              {isPastAdminShift(record.businessDate, record.shiftType) ? (
+                <small>Ca đã kết thúc — không thể hủy phân công.</small>
+              ) : (
+                <Popconfirm
+                  title="Hủy phân ca quầy này?"
+                  description="Lễ tân sẽ không còn phụ trách quầy tiếp đón trong ca này."
+                  onConfirm={() => handleDeleteReceptionShift(record.id)}
+                  okText="Đồng ý"
+                  cancelText="Hủy"
+                >
+                  <Button disabled={pending} danger>
+                    Hủy phân công
+                  </Button>
+                </Popconfirm>
+              )}
+            </>
+          ),
+        }));
 
   return (
     <>
-      <div className={styles.breadcrumb}>Quản trị hệ thống › Lịch trực & Phân ca lâm sàng</div>
       <div className={styles.pageHeading}>
         <div>
-          <h1>Lịch Trực Bác Sĩ & Quầy Tiếp Đón</h1>
+          <h1>Lịch trực</h1>
           <p>
             Phân công bác sĩ khám bệnh tại các buồng chuyên khoa và bố trí nhân viên trực quầy sảnh.
           </p>
         </div>
         <div>
           {scheduleTab === "doctor" ? (
-            <Button type="primary" onClick={() => setDoctorModalOpen(true)}>
-              + Phân Ca Bác Sĩ Mới
+            <Button disabled={pending} type="primary" onClick={() => setDoctorModalOpen(true)}>
+              Phân ca bác sĩ mới
             </Button>
           ) : (
-            <Button type="primary" onClick={() => setReceptionModalOpen(true)}>
-              + Phân Ca Quầy Tiếp Đón Mới
+            <Button disabled={pending} type="primary" onClick={() => setReceptionModalOpen(true)}>
+              Phân ca quầy tiếp đón mới
             </Button>
           )}
         </div>
       </div>
 
-      <div style={{ marginBottom: 16 }}>
+      <div>
         <Radio.Group
+          aria-label="Loại lịch trực"
           value={scheduleTab}
           onChange={(e) => setScheduleTab(e.target.value)}
           buttonStyle="solid"
         >
-          <Radio.Button value="doctor">Lịch Trực Bác Sĩ Phòng Khám</Radio.Button>
-          <Radio.Button value="reception">Ca Trực Quầy Tiếp Đón Sảnh</Radio.Button>
+          <Radio.Button value="doctor">Lịch bác sĩ</Radio.Button>
+          <Radio.Button value="reception">Ca quầy</Radio.Button>
         </Radio.Group>
       </div>
 
-      <div className={styles.tableCard}>
-        {scheduleTab === "doctor" ? (
-          <Table
-            rowKey="id"
-            columns={doctorColumns}
-            dataSource={schedulesState.data || []}
-            loading={schedulesState.loading}
-            pagination={{ pageSize: 15 }}
-          />
-        ) : (
-          <Table
-            rowKey="id"
-            columns={receptionColumns}
-            dataSource={receptionShiftsState.data || []}
-            loading={receptionShiftsState.loading}
-            pagination={{ pageSize: 15 }}
-          />
-        )}
-      </div>
+      <AdminShiftGrid
+        key={scheduleTab}
+        contextKey={scheduleTab}
+        shifts={shifts}
+        stations={
+          scheduleTab === "doctor"
+            ? departments.map((department) => ({
+                id: department.code,
+                label: `${department.code} · ${department.name}`,
+              }))
+            : ["01", "02", "03", "04"].map((id) => ({ id, label: `Quầy ${id}` }))
+        }
+        loading={boardState.loading}
+        error={boardState.error}
+        refresh={boardState.refresh}
+      />
+      <AdminLoadError
+        error={scheduleTab === "doctor" ? doctorsState.error : receptionistsState.error}
+        refresh={scheduleTab === "doctor" ? doctorsState.refresh : receptionistsState.refresh}
+      />
+      {scheduleTab === "doctor" && (
+        <AdminLoadError error={deptsState.error} refresh={deptsState.refresh} />
+      )}
 
       {/* DOCTOR SCHEDULE MODAL */}
-      <Modal
-        title="Phân Công Bác Sĩ Vào Ca Trực"
+      <AdminFormModal
+        pending={pending}
+        isPending={isPending}
+        centered
+        className={styles.dialog}
+        width={760}
+        title="Phân công bác sĩ vào ca trực"
         open={doctorModalOpen}
         onCancel={() => setDoctorModalOpen(false)}
         footer={null}
-        destroyOnClose
+        destroyOnHidden
       >
         <Form
+          className={styles.formGrid}
           form={doctorForm}
+          initialValues={{ maxQuota: 40 }}
           layout="vertical"
           onFinish={(vals) => void handleCreateDoctorSchedule(vals)}
         >
@@ -1245,29 +1766,35 @@ function AdminSchedulesSection() {
           </Form.Item>
 
           <Form.Item name="maxQuota" label="Định mức tối đa (lượt khám)">
-            <InputNumber min={1} max={100} style={{ width: "100%" }} defaultValue={40} />
+            <InputNumber min={1} max={100} style={{ width: "100%" }} />
           </Form.Item>
 
-          <div
-            style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "24px" }}
-          >
-            <Button onClick={() => setDoctorModalOpen(false)}>Hủy</Button>
-            <Button type="primary" htmlType="submit">
-              Xác Nhận Phân Ca
+          <div className={styles.formActions}>
+            <Button disabled={pending} onClick={() => setDoctorModalOpen(false)}>
+              Hủy
+            </Button>
+            <Button disabled={pending} type="primary" htmlType="submit">
+              Xác nhận phân ca
             </Button>
           </div>
         </Form>
-      </Modal>
+      </AdminFormModal>
 
       {/* RECEPTION SHIFT MODAL */}
-      <Modal
-        title="Phân Công Ca Trực Quầy Tiếp Đón"
+      <AdminFormModal
+        pending={pending}
+        isPending={isPending}
+        centered
+        className={styles.dialog}
+        width={760}
+        title="Phân công ca trực quầy tiếp đón"
         open={receptionModalOpen}
         onCancel={() => setReceptionModalOpen(false)}
         footer={null}
-        destroyOnClose
+        destroyOnHidden
       >
         <Form
+          className={styles.formGrid}
           form={receptionForm}
           layout="vertical"
           onFinish={(vals) => void handleCreateReceptionShift(vals)}
@@ -1322,16 +1849,16 @@ function AdminSchedulesSection() {
             />
           </Form.Item>
 
-          <div
-            style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "24px" }}
-          >
-            <Button onClick={() => setReceptionModalOpen(false)}>Hủy</Button>
-            <Button type="primary" htmlType="submit">
+          <div className={styles.formActions}>
+            <Button disabled={pending} onClick={() => setReceptionModalOpen(false)}>
+              Hủy
+            </Button>
+            <Button disabled={pending} type="primary" htmlType="submit">
               Xác Nhận Phân Quầy
             </Button>
           </div>
         </Form>
-      </Modal>
+      </AdminFormModal>
     </>
   );
 }
@@ -1340,82 +1867,76 @@ function AdminSchedulesSection() {
 // 5. SETTINGS SECTION (DYNAMIC CONFIGS & TRIAGE RULES)
 // -------------------------------------------------------------
 function AdminSettingsSection() {
+  const { message } = App.useApp();
+  const [settingsTab, setSettingsTab] = useAdminSessionState("settings.tab", "configs");
+  const [configPage, setConfigPage] = useAdminSessionState("settings.configPage", 1);
+  const [rulePage, setRulePage] = useAdminSessionState("settings.rulePage", 1);
+  const { pending, guard, isPending } = useAdminMutation();
   const configsState = useAdminData(adminActions.getConfigs, 60_000);
   const triageRulesState = useAdminData(adminActions.getTriageRules, 60_000);
   const departmentsState = useAdminData(adminActions.getDepartments, 60_000);
 
   // Config editing state
   const [editingConfig, setEditingConfig] = useState<SystemConfigItem | null>(null);
-  const [configForm] = Form.useForm<{ configValue: string; description?: string }>();
 
   // Triage rule state
   const [ruleModalOpen, setRuleModalOpen] = useState(false);
   const [editingRule, setEditingRule] = useState<TriageRuleItem | null>(null);
-  const [ruleForm] = Form.useForm<{
-    symptomCode?: string;
-    symptomName: string;
-    targetDepartmentId: string;
-    isRedFlag?: boolean;
-    priorityWeight?: number;
-  }>();
 
-  const handleUpdateConfig = async (values: { configValue: string; description?: string }) => {
-    if (!editingConfig) return;
-    try {
-      await adminActions.updateConfig(editingConfig.configKey, values);
-      message.success("Cập nhật tham số cấu hình thành công!");
-      setEditingConfig(null);
-      void configsState.refresh();
-    } catch (err: unknown) {
-      const errorCandidate = err as { response?: { data?: { message?: string } } };
-      const msg = errorCandidate.response?.data?.message || "Lỗi khi lưu cấu hình.";
-      message.error(msg);
-    }
-  };
-
-  const handleSaveTriageRule = async (values: {
-    symptomCode?: string;
-    symptomName: string;
-    targetDepartmentId: string;
-    isRedFlag?: boolean;
-    priorityWeight?: number;
-  }) => {
-    try {
-      if (editingRule) {
-        await adminActions.updateTriageRule(editingRule.id, values);
-        message.success("Cập nhật quy tắc sàng lọc thành công!");
-      } else {
-        await adminActions.createTriageRule({
-          symptomCode: values.symptomCode!,
-          symptomName: values.symptomName,
-          targetDepartmentId: values.targetDepartmentId,
-          isRedFlag: values.isRedFlag,
-          priorityWeight: values.priorityWeight,
-        });
-        message.success("Tạo quy tắc sàng lọc mới thành công!");
+  const handleUpdateConfig = guard(
+    async (values: { configValue: string; description?: string }) => {
+      if (!editingConfig) return;
+      try {
+        await adminActions.updateConfig(editingConfig.configKey, values);
+        message.success("Cập nhật tham số cấu hình thành công!");
+        setEditingConfig(null);
+        void configsState.refresh();
+      } catch (err: unknown) {
+        message.error(adminErrorMessage(err));
       }
-      setRuleModalOpen(false);
-      setEditingRule(null);
-      ruleForm.resetFields();
-      void triageRulesState.refresh();
-    } catch (err: unknown) {
-      const errorCandidate = err as { response?: { data?: { message?: string } } };
-      const msg = errorCandidate.response?.data?.message || "Lỗi khi lưu quy tắc sàng lọc.";
-      message.error(msg);
     }
-  };
+  );
 
-  const handleDeleteTriageRule = async (id: string) => {
+  const handleSaveTriageRule = guard(
+    async (values: {
+      symptomCode?: string;
+      symptomName: string;
+      targetDepartmentId: string;
+      isRedFlag?: boolean;
+      priorityWeight?: number;
+    }) => {
+      try {
+        if (editingRule) {
+          await adminActions.updateTriageRule(editingRule.id, values);
+          message.success("Cập nhật quy tắc sàng lọc thành công!");
+        } else {
+          await adminActions.createTriageRule({
+            symptomCode: values.symptomCode!,
+            symptomName: values.symptomName,
+            targetDepartmentId: values.targetDepartmentId,
+            isRedFlag: values.isRedFlag,
+            priorityWeight: values.priorityWeight,
+          });
+          message.success("Tạo quy tắc sàng lọc mới thành công!");
+        }
+        setRuleModalOpen(false);
+        setEditingRule(null);
+        void triageRulesState.refresh();
+      } catch (err: unknown) {
+        message.error(adminErrorMessage(err));
+      }
+    }
+  );
+
+  const handleDeleteTriageRule = guard(async (id: string) => {
     try {
       await adminActions.deleteTriageRule(id);
       message.success("Đã xóa quy tắc sàng lọc.");
       void triageRulesState.refresh();
     } catch (err: unknown) {
-      const errorCandidate = err as { response?: { data?: { message?: string } } };
-      const msg = errorCandidate.response?.data?.message || "Không thể xóa quy tắc.";
-      message.error(msg);
+      message.error(adminErrorMessage(err));
     }
-  };
+  });
 
   const configColumns: ColumnsType<SystemConfigItem> = [
     {
@@ -1456,13 +1977,10 @@ function AdminSettingsSection() {
       align: "center",
       render: (_, record) => (
         <Button
+          disabled={pending}
           size="small"
           onClick={() => {
             setEditingConfig(record);
-            configForm.setFieldsValue({
-              configValue: record.configValue,
-              description: record.description,
-            });
           }}
         >
           Sửa
@@ -1476,14 +1994,18 @@ function AdminSettingsSection() {
       title: "Mã triệu chứng",
       dataIndex: "symptomCode",
       key: "symptomCode",
-      width: 170,
-      render: (code: string) => <Tag color="cyan">{code}</Tag>,
+      width: 230,
+      render: (code: string) => (
+        <Tag className={styles.symptomCodeTag} color="cyan">
+          {code}
+        </Tag>
+      ),
     },
     {
       title: "Tên triệu chứng lâm sàng",
       dataIndex: "symptomName",
       key: "symptomName",
-      render: (name: string) => <strong>{name}</strong>,
+      render: (name: string) => <strong>{vietnameseSymptomName(name)}</strong>,
     },
     {
       title: "Khoa tiếp nhận chỉ định",
@@ -1524,15 +2046,10 @@ function AdminSettingsSection() {
       render: (_, record) => (
         <div className={styles.actionButtons}>
           <Button
+            disabled={pending}
             size="small"
             onClick={() => {
               setEditingRule(record);
-              ruleForm.setFieldsValue({
-                symptomName: record.symptomName,
-                targetDepartmentId: record.targetDepartmentId,
-                isRedFlag: record.isRedFlag,
-                priorityWeight: record.priorityWeight,
-              });
               setRuleModalOpen(true);
             }}
           >
@@ -1541,11 +2058,11 @@ function AdminSettingsSection() {
           <Popconfirm
             title="Xóa quy tắc này?"
             description="Hệ thống sẽ không còn dùng rule này khi phân luồng sàng lọc."
-            onConfirm={() => void handleDeleteTriageRule(record.id)}
+            onConfirm={() => handleDeleteTriageRule(record.id)}
             okText="Xóa"
             cancelText="Hủy"
           >
-            <Button size="small" danger>
+            <Button disabled={pending} size="small" danger>
               Xóa
             </Button>
           </Popconfirm>
@@ -1560,12 +2077,30 @@ function AdminSettingsSection() {
       label: "Cấu Hình Động Hệ Thống",
       children: (
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <p className={styles.tableHint}>Cuộn ngang để xem đầy đủ các cột.</p>
           <Table
+            scroll={{ x: 1000 }}
+            tableLayout="fixed"
+            locale={{
+              emptyText: configsState.error ? "Dữ liệu chưa tải được." : "Chưa có cấu hình.",
+            }}
             dataSource={configsState.data || []}
             columns={configColumns}
             rowKey="id"
             loading={configsState.loading}
-            pagination={false}
+            pagination={{
+              ...ADMIN_LIST_PAGINATION,
+              current: configsState.data
+                ? Math.min(
+                    configPage,
+                    Math.max(
+                      1,
+                      Math.ceil(configsState.data.length / ADMIN_LIST_PAGINATION.pageSize)
+                    )
+                  )
+                : configPage,
+              onChange: setConfigPage,
+            }}
             bordered
           />
         </div>
@@ -1578,22 +2113,42 @@ function AdminSettingsSection() {
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
           <div style={{ display: "flex", justifyContent: "flex-end" }}>
             <Button
+              disabled={pending}
               type="primary"
               onClick={() => {
                 setEditingRule(null);
-                ruleForm.resetFields();
                 setRuleModalOpen(true);
               }}
             >
               + Thêm Quy Tắc Sàng Lọc
             </Button>
           </div>
+          <p className={styles.tableHint}>Cuộn ngang để xem đầy đủ các cột.</p>
           <Table
+            scroll={{ x: 1000 }}
+            tableLayout="fixed"
+            locale={{
+              emptyText: triageRulesState.error
+                ? "Dữ liệu chưa tải được."
+                : "Chưa có quy tắc sàng lọc.",
+            }}
             dataSource={triageRulesState.data || []}
             columns={triageColumns}
             rowKey="id"
             loading={triageRulesState.loading}
-            pagination={{ pageSize: 15 }}
+            pagination={{
+              ...ADMIN_LIST_PAGINATION,
+              current: triageRulesState.data
+                ? Math.min(
+                    rulePage,
+                    Math.max(
+                      1,
+                      Math.ceil(triageRulesState.data.length / ADMIN_LIST_PAGINATION.pageSize)
+                    )
+                  )
+                : rulePage,
+              onChange: setRulePage,
+            }}
             bordered
           />
         </div>
@@ -1670,7 +2225,6 @@ function AdminSettingsSection() {
 
   return (
     <>
-      <div className={styles.breadcrumb}>Quản trị hệ thống › Cấu hình vận hành & quy tắc</div>
       <div className={styles.pageHeading}>
         <div>
           <h1>Cấu Hình Vận Hành & Quy Tắc Lâm Sàng</h1>
@@ -1682,19 +2236,39 @@ function AdminSettingsSection() {
       </div>
 
       <div className={styles.tableCard}>
-        <Tabs items={items} />
+        <AdminLoadError error={configsState.error} refresh={configsState.refresh} />
+        <AdminLoadError error={triageRulesState.error} refresh={triageRulesState.refresh} />
+        <AdminLoadError error={departmentsState.error} refresh={departmentsState.refresh} />
+        <Tabs
+          activeKey={settingsTab}
+          onChange={(key) => {
+            if (!isPending()) setSettingsTab(key);
+          }}
+          items={items.map((item) => ({ ...item, disabled: pending }))}
+        />
       </div>
 
       {/* EDIT CONFIG MODAL */}
-      <Modal
+      <AdminFormModal
+        pending={pending}
+        isPending={isPending}
+        centered
+        className={styles.dialog}
+        width={760}
         title={`Chỉnh Sửa Tham Số: ${editingConfig?.configKey || ""}`}
         open={!!editingConfig}
         onCancel={() => setEditingConfig(null)}
         footer={null}
-        destroyOnClose
+        destroyOnHidden
       >
         <Form
-          form={configForm}
+          key={editingConfig?.id || "config"}
+          preserve={false}
+          initialValues={
+            editingConfig
+              ? { configValue: editingConfig.configValue, description: editingConfig.description }
+              : {}
+          }
           layout="vertical"
           onFinish={(vals) => void handleUpdateConfig(vals)}
         >
@@ -1716,19 +2290,24 @@ function AdminSettingsSection() {
             />
           </Form.Item>
 
-          <div
-            style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "24px" }}
-          >
-            <Button onClick={() => setEditingConfig(null)}>Hủy</Button>
-            <Button type="primary" htmlType="submit">
-              Lưu Cấu Hình
+          <div className={styles.formActions}>
+            <Button disabled={pending} onClick={() => setEditingConfig(null)}>
+              Hủy
+            </Button>
+            <Button disabled={pending} type="primary" htmlType="submit">
+              Lưu cấu hình
             </Button>
           </div>
         </Form>
-      </Modal>
+      </AdminFormModal>
 
       {/* CREATE / EDIT TRIAGE RULE MODAL */}
-      <Modal
+      <AdminFormModal
+        pending={pending}
+        isPending={isPending}
+        centered
+        className={styles.dialog}
+        width={760}
         title={
           editingRule ? `Sửa Quy Tắc: ${editingRule.symptomCode}` : "Thêm Quy Tắc Sàng Lọc Mới"
         }
@@ -1738,10 +2317,21 @@ function AdminSettingsSection() {
           setEditingRule(null);
         }}
         footer={null}
-        destroyOnClose
+        destroyOnHidden
       >
         <Form
-          form={ruleForm}
+          key={editingRule?.id || "new-rule"}
+          preserve={false}
+          initialValues={
+            editingRule
+              ? {
+                  symptomName: vietnameseSymptomName(editingRule.symptomName),
+                  targetDepartmentId: editingRule.targetDepartmentId,
+                  isRedFlag: editingRule.isRedFlag,
+                  priorityWeight: editingRule.priorityWeight,
+                }
+              : { isRedFlag: false, priorityWeight: 1 }
+          }
           layout="vertical"
           onFinish={(vals) => void handleSaveTriageRule(vals)}
         >
@@ -1771,7 +2361,7 @@ function AdminSettingsSection() {
             <Select
               placeholder="Chọn phòng khám"
               options={(departmentsState.data || []).map((d) => ({
-                label: `${d.code} - ${d.name} (${ROOM_TYPE_LABELS[d.roomType] || d.roomType})`,
+                label: `${d.code} - ${d.name} (${roomTypeLabel(d.roomType)})`,
                 value: d.id,
               }))}
             />
@@ -1786,13 +2376,12 @@ function AdminSettingsSection() {
           </Form.Item>
 
           <Form.Item name="priorityWeight" label="Trọng số ưu tiên sàng lọc (1 - 10)">
-            <InputNumber min={1} max={10} style={{ width: "100%" }} defaultValue={1} />
+            <InputNumber min={1} max={10} style={{ width: "100%" }} />
           </Form.Item>
 
-          <div
-            style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "24px" }}
-          >
+          <div className={styles.formActions}>
             <Button
+              disabled={pending}
               onClick={() => {
                 setRuleModalOpen(false);
                 setEditingRule(null);
@@ -1800,12 +2389,12 @@ function AdminSettingsSection() {
             >
               Hủy
             </Button>
-            <Button type="primary" htmlType="submit">
+            <Button disabled={pending} type="primary" htmlType="submit">
               Lưu Quy Tắc
             </Button>
           </div>
         </Form>
-      </Modal>
+      </AdminFormModal>
     </>
   );
 }

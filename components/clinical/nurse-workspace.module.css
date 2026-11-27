@@ -89,7 +89,7 @@
   font-weight: 700;
 }
 .navigation a:hover {
-  background: var(--color-brand-tint);
+  background: var(--color-selected);
 }
 .headerActions {
   display: flex;
@@ -294,7 +294,7 @@
   align-items: center;
   padding: var(--space-4) var(--space-8);
   border-radius: 20px;
-  background: var(--color-brand-tint);
+  background: var(--color-selected);
   color: var(--primary);
   font-size: var(--text-meta);
   font-weight: 600;
@@ -880,7 +880,7 @@
 }
 .activeQueue {
   border-color: var(--primary);
-  background: var(--color-brand-tint);
+  background: var(--color-selected);
 }
 .urgentQueue {
   border-color: var(--color-error);
@@ -1039,4 +1039,364 @@
 }
 .metrics [data-tone="emergency"] strong {
   color: var(--color-error);
+}
+
+/* Nurse uses the same staff tokens and component hierarchy as Reception. */
+.content {
+  min-width: 0;
+  color: var(--color-text);
+  font: var(--text-body-staff)/var(--leading-body-staff) var(--font-body);
+}
+.content :is(button, input, textarea, select),
+.confirmModal :is(button, input, textarea) {
+  font-family: var(--font-body);
+}
+.content :global(.ant-btn),
+.confirmModal :global(.ant-btn) {
+  font-size: var(--text-body-staff);
+  font-weight: 600;
+}
+.content :global(.ant-tag) {
+  max-width: 100%;
+  margin-inline-end: 0;
+  padding: 2px 8px;
+  border-radius: var(--radius-pill);
+  white-space: normal;
+  line-height: var(--leading-meta);
+}
+.pageHeading {
+  margin-bottom: var(--space-20);
+  gap: var(--space-16);
+}
+.pageHeading h1 {
+  font-size: 28px;
+  line-height: 1.3;
+  letter-spacing: -0.7px;
+}
+.pageHeading p {
+  max-width: 76ch;
+  line-height: var(--leading-body-staff);
+}
+.card h2,
+.safety h2 {
+  font: 600 18px/26px var(--font-body);
+}
+.card h3,
+.content h3 {
+  font: 600 16px/24px var(--font-body);
+}
+.card {
+  border-color: var(--color-border);
+  padding: var(--space-20);
+}
+.cardHeading {
+  margin-bottom: var(--space-12);
+}
+.metrics .card {
+  padding: var(--space-16) var(--space-20);
+}
+.metrics strong {
+  font-size: 28px;
+  line-height: 36px;
+  font-variant-numeric: tabular-nums;
+}
+.dashboardGrid {
+  grid-template-columns: minmax(300px, 0.9fr) minmax(0, 1.8fr);
+}
+.dashboardGrid > section:first-child {
+  padding: var(--space-16);
+}
+.queueList {
+  gap: var(--space-12);
+}
+.queueCard {
+  border-left-width: 3px;
+  padding: var(--space-16);
+}
+.activeQueue {
+  background: var(--color-selected);
+}
+.queueNumber {
+  font-size: 20px;
+  line-height: 28px;
+  font-variant-numeric: tabular-nums;
+}
+.patientSelect {
+  align-items: flex-start;
+}
+.patientSelect strong {
+  font-size: 14px;
+  line-height: 22px;
+}
+.queueCard p {
+  margin: var(--space-8) 0 var(--space-12);
+  line-height: 20px;
+}
+.filters :global(.ant-input-affix-wrapper) {
+  background: var(--color-surface);
+  border-color: var(--color-control-border, var(--color-border));
+}
+.segmented {
+  gap: var(--space-4);
+  background: var(--color-surface-subtle);
+}
+.segmented button {
+  color: var(--color-text-secondary);
+  border-radius: var(--radius-control);
+}
+.segmented button[aria-pressed="true"] {
+  background: var(--color-surface);
+  color: var(--color-primary);
+  box-shadow: var(--shadow-card);
+}
+.segmented button:focus-visible,
+.patientSelect:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 3px;
+}
+.identity {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  padding: var(--space-16);
+}
+.identity h2 {
+  font-size: 18px;
+  line-height: 26px;
+}
+.patientAvatar {
+  width: 44px;
+  height: 44px;
+  font-size: 18px;
+  box-shadow: none;
+}
+.ticket {
+  border: 1px solid var(--color-border);
+  padding: var(--space-8) var(--space-16);
+}
+.ticket strong {
+  font-size: 28px;
+  line-height: 36px;
+  font-variant-numeric: tabular-nums;
+}
+.soft {
+  background: var(--color-surface-subtle);
+  padding: var(--space-12) var(--space-16);
+}
+.vitalSummary {
+  gap: var(--space-12);
+}
+.vitalSummary > div {
+  background: var(--color-surface);
+  padding: var(--space-12);
+}
+.vitalSummary strong {
+  color: var(--color-text);
+  font-size: 20px;
+  line-height: 28px;
+}
+.vitalSummary svg {
+  color: var(--color-primary);
+}
+.safety {
+  color: var(--color-text);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-left: 3px solid var(--color-warning);
+  padding: var(--space-20);
+  box-shadow: var(--shadow-card);
+}
+.safety p {
+  color: var(--color-text-secondary);
+}
+.stepTabs {
+  gap: var(--space-8);
+  margin-bottom: var(--space-20);
+}
+.stepTabs span {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+.stepTabs [data-active="true"] {
+  background: var(--color-selected);
+  border-color: var(--color-primary);
+}
+.intakeForm :global(.ant-form-item) {
+  margin-bottom: var(--space-20);
+}
+.intakeForm :global(.ant-input),
+.intakeForm :global(.ant-select-selector) {
+  background: var(--color-surface);
+}
+.intakeForm :global(.ant-input-disabled),
+.intakeForm :global(.ant-input-number-disabled) {
+  background: var(--color-surface-subtle);
+}
+.measurementCard {
+  background: var(--color-surface);
+  padding: var(--space-16);
+}
+.measurementCard h3 {
+  font-size: 14px;
+  line-height: 22px;
+}
+.vitalFields :global(.ant-form-item) {
+  background: transparent;
+  margin-bottom: 0;
+}
+.vitalFields :global(.ant-input-number) {
+  border-color: var(--color-border);
+  font-size: 18px;
+  font-weight: 600;
+}
+.clinicalPreview {
+  background: var(--color-surface-subtle);
+  border: 1px solid var(--color-border);
+}
+.clinicalPreview p {
+  margin-bottom: var(--space-12);
+}
+.formActions {
+  justify-content: flex-end;
+  gap: var(--space-12);
+}
+.content :global(.ant-alert) {
+  margin-block: var(--space-12);
+  font-size: var(--text-body-staff);
+}
+.content :global(.ant-alert-title),
+.confirmModal :global(.ant-alert-title) {
+  font: 600 14px/22px var(--font-body);
+}
+.content :global(.ant-alert-description),
+.confirmModal :global(.ant-alert-description) {
+  font: 400 13px/21px var(--font-body);
+}
+.confirmModal :global(.ant-modal-title) {
+  font: 700 20px/28px var(--font-body);
+}
+.confirmModal :global(.ant-modal-body) {
+  font: 400 14px/22px var(--font-body);
+}
+.confirmModal :global(.ant-modal-footer) {
+  padding-top: var(--space-16);
+  border-top: 1px solid var(--color-border);
+}
+.confirmModal :global(.ant-alert) {
+  margin-bottom: var(--space-20);
+}
+.confirmModal p {
+  margin: var(--space-8) 0;
+}
+.historyFilters {
+  display: grid;
+  grid-template-columns: minmax(180px, 220px) auto minmax(240px, 1fr);
+  align-items: end;
+  gap: var(--space-16);
+}
+.historyFilters label {
+  display: grid;
+  gap: var(--space-8);
+  color: var(--color-text-secondary);
+  font-size: 13px;
+}
+.historyFilters > :global(.ant-btn) {
+  margin-bottom: 0;
+}
+.historyDetails {
+  padding: var(--space-12);
+  overflow-wrap: anywhere;
+}
+.historyDetails p {
+  margin: var(--space-8) 0;
+}
+.historyTable :global(.ant-table-thead > tr > th) {
+  background: var(--color-surface-subtle);
+  font-weight: 600;
+}
+.historyTable :global(.ant-table-cell) {
+  font: 400 14px/22px var(--font-body);
+}
+.historyTable :global(.ant-table-tbody > tr > td) {
+  padding-block: var(--space-16);
+}
+@media (max-width: 1000px) {
+  .dashboardGrid {
+    grid-template-columns: minmax(280px, 0.95fr) minmax(0, 1.5fr);
+  }
+  .historyFilters {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .historyFilters > label:last-child {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 767px) {
+  .dashboardGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .dashboardGrid > section:first-child {
+    grid-row: auto;
+  }
+  .dashboardGrid > aside {
+    grid-column: auto;
+  }
+  .pageHeading h1 {
+    font-size: 24px;
+    line-height: 32px;
+  }
+  .card,
+  .safety {
+    padding: var(--space-16);
+  }
+  .formColumns,
+  .queueLayout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .content :global(.ant-btn),
+  .confirmModal :global(.ant-btn) {
+    min-height: 44px;
+  }
+}
+@media (max-width: 479px) {
+  .historyFilters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .historyFilters > label:last-child {
+    grid-column: auto;
+  }
+  .identity {
+    padding: var(--space-12);
+  }
+  .ticket {
+    width: 100%;
+  }
+  .queueCard {
+    padding: var(--space-12);
+  }
+  .formActions > * {
+    width: 100%;
+  }
+}
+.content :global(.ant-alert-info),
+.confirmModal :global(.ant-alert-info) {
+  background: var(--color-surface);
+  border-color: var(--color-border);
+  color: var(--color-text);
+}
+.content :global(.ant-alert-info .ant-alert-icon),
+.confirmModal :global(.ant-alert-info .ant-alert-icon) {
+  color: var(--color-primary);
+}
+.historyFilters :global(.ant-input-search-button) {
+  white-space: nowrap;
+  min-width: 96px;
+}
+.historyFilters :global(button) {
+  min-width: 96px;
+  white-space: nowrap;
+}
+.historyFilters :global(button span) {
+  white-space: nowrap;
+  word-break: normal;
+  overflow-wrap: normal;
 }
