@@ -6,3 +6,5 @@ opencode.json
 *.tsbuildinfo
 test-results
 .auth-work
+coverage
+docs

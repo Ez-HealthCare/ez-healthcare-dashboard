@@ -45,4 +45,7 @@ next-env.d.ts
 
 .agents/
 .codex/
-/tests/
+/tests/*.browser.*
+/tests/auth-browser.mjs
+/tests/patient-browser.mjs
+/tests/phase-b-browser.mjs
