@@ -1,0 +1,80 @@
+[
+  {
+    "id": "dirty-close",
+    "closedWithoutPrompt": true
+  },
+  {
+    "id": "department-create-reset",
+    "name": ""
+  },
+  {
+    "id": "duplicate-submit",
+    "writesInFlight": 2,
+    "saveDisabled": false,
+    "saveLoading": false,
+    "cancelDisabled": false
+  },
+  {
+    "id": "late-save",
+    "newDraftStillOpen": false
+  },
+  {
+    "id": "department-tab-pagination",
+    "managedFirst": "dept-11",
+    "archiveFirst": "archived-dept-11",
+    "page": "2"
+  },
+  {
+    "id": "user-create-reset",
+    "name": "Nháp nhân viên"
+  },
+  {
+    "id": "users-page2",
+    "request": "/admin/users?page=2&limit=10"
+  },
+  {
+    "id": "search-resets-page",
+    "request": "/admin/users?search=QA+User+2&page=1&limit=10"
+  },
+  {
+    "id": "refresh-progress",
+    "spinner": false,
+    "rowCount": 7
+  },
+  {
+    "id": "refresh-error",
+    "alert": true,
+    "rowCount": 7
+  },
+  {
+    "id": "retry",
+    "errorStillVisible": false
+  },
+  {
+    "id": "back-context",
+    "searchValue": "",
+    "request": "/admin/users?page=1&limit=10"
+  },
+  {
+    "id": "schedule-tab-context",
+    "before": "30/11/2026 – 06/12/2026",
+    "after": "23/11/2026 – 29/11/2026"
+  },
+  {
+    "id": "settings-dirty-close",
+    "closedWithoutPrompt": true
+  },
+  {
+    "id": "audit-search",
+    "request": "/admin/audit-logs?search=Department&page=1&limit=10"
+  },
+  {
+    "id": "analytics-empty-range",
+    "clearAvailable": true,
+    "request": "/admin/reports/summary"
+  },
+  {
+    "id": "dirty-close-mobile",
+    "closedWithoutPrompt": true
+  }
+]

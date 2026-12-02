@@ -1,0 +1,18 @@
+{
+  "results": [
+    "dirty confirmation keep/discard",
+    "single mutation and pending close lock",
+    "mutation error preserves draft and retry works",
+    "independent tab pagination",
+    "employee create reset",
+    "role grant retains reason/handover/admin confirmation validation",
+    "refresh progress/dedup/stale data/retry",
+    "back restores search",
+    "schedule tabs preserve week",
+    "incomplete report range keeps applied range",
+    "export single-flight",
+    "mobile dirty confirmation"
+  ],
+  "requests": 55,
+  "writes": 3
+}

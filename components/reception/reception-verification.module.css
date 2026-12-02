@@ -1,0 +1,75 @@
+.panel {
+  display: grid;
+  gap: var(--space-20);
+  padding-top: var(--space-16);
+}
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-12);
+}
+.kicker {
+  color: var(--color-text-secondary);
+  font-size: var(--text-meta);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+.header h4 {
+  margin: var(--space-4) 0 0;
+  color: var(--color-text);
+  font-family: var(--font-display);
+  font-size: var(--text-brand);
+  font-weight: 700;
+}
+.ticket {
+  border-radius: var(--radius-control);
+  background: var(--color-surface-subtle);
+  color: var(--color-primary);
+  padding: var(--space-4) var(--space-8);
+  font-family: var(--font-display);
+  font-size: var(--text-meta);
+  font-weight: 800;
+}
+.patient {
+  display: grid;
+  gap: var(--space-4);
+  border-radius: var(--radius-soft);
+  background: var(--color-surface-subtle);
+  padding: var(--space-16);
+  color: var(--color-text-secondary);
+  font-size: var(--text-meta);
+}
+.patient strong {
+  color: var(--color-text);
+  font-size: var(--text-body-staff);
+}
+.field {
+  display: grid;
+  gap: var(--space-8);
+  color: var(--color-text-secondary);
+  font-size: var(--text-meta);
+  font-weight: 700;
+}
+.field :global(.ant-input) {
+  border-radius: 9px;
+  background: var(--surface-subtle);
+}
+.actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: var(--space-8);
+}
+.actions :global(.ant-btn-primary) {
+  background: var(--color-primary);
+}
+.done {
+  margin: 0;
+  border-left: 3px solid var(--color-primary);
+  background: var(--color-success-bg);
+  color: var(--color-text-secondary);
+  padding: var(--space-12);
+  font-size: var(--text-meta);
+}

@@ -1,0 +1,99 @@
+name: ez-healthcare-phase-b
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: ${AUTH_DB_USERNAME:?Set AUTH_DB_USERNAME in .env}
+      POSTGRES_PASSWORD: ${AUTH_DB_PASSWORD:?Set AUTH_DB_PASSWORD in .env}
+      POSTGRES_DB: ${AUTH_DB_DATABASE:?Set AUTH_DB_DATABASE in .env}
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - phase_b_postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  mailpit:
+    image: axllent/mailpit:v1.30
+    ports:
+      - "127.0.0.1:8026:8025"
+  api:
+    build:
+      context: ../api
+      dockerfile: ../dashboard/docker/api.Dockerfile
+    environment:
+      NODE_ENV: development
+      PORT: 3000
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_USERNAME: ${AUTH_DB_USERNAME:?Set AUTH_DB_USERNAME in .env}
+      DB_PASSWORD: ${AUTH_DB_PASSWORD:?Set AUTH_DB_PASSWORD in .env}
+      DB_DATABASE: ${AUTH_DB_DATABASE:?Set AUTH_DB_DATABASE in .env}
+      DB_SYNC: "false"
+      DB_LOGGING: "false"
+      JWT_ACCESS_SECRET: ${AUTH_JWT_ACCESS_SECRET:?Set AUTH_JWT_ACCESS_SECRET in .env}
+      SIGNATURE_SECRET: ${AUTH_SIGNATURE_SECRET:?Set AUTH_SIGNATURE_SECRET in .env}
+      CORS_ORIGINS: http://localhost:3003
+      OTP_DELIVERY_URL: http://mailpit:8025/api/v1/send
+      QUEUE_ISSUANCE_WINDOWS: 07:00-11:30,13:00-16:30
+    ports:
+      - "127.0.0.1:3002:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+      mailpit:
+        condition: service_started
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://localhost:3000/api').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+      start_period: 30s
+  dashboard:
+    build: .
+    environment:
+      API_URL: http://api:3000/api
+      APP_ORIGIN: http://localhost:3003,http://dashboard:3000
+    ports:
+      - "127.0.0.1:3003:3000"
+    depends_on:
+      api:
+        condition: service_healthy
+  browser-tests:
+    image: mcr.microsoft.com/playwright:v1.64.0-noble
+    profiles: ["test"]
+    init: true
+    shm_size: 1gb
+    working_dir: /tmp/auth-browser
+    command:
+      [
+        "sh",
+        "-c",
+        "npm install --no-audit --no-fund --prefix /tmp/auth-browser playwright@1.64.0 pg@8.23.0 && node /work/auth-browser.mjs",
+      ]
+    environment:
+      PLAYWRIGHT_MODULE: /tmp/auth-browser/node_modules/playwright/index.mjs
+      PG_MODULE: /tmp/auth-browser/node_modules/pg/lib/index.js
+      AUTH_TEST_WEB: http://dashboard:3000
+      AUTH_TEST_MAIL: http://mailpit:8025
+      AUTH_TEST_DB_HOST: db
+      AUTH_TEST_DB_USER: ${AUTH_DB_USERNAME:?Set AUTH_DB_USERNAME in .env}
+      AUTH_TEST_DB_PASSWORD: ${AUTH_DB_PASSWORD:?Set AUTH_DB_PASSWORD in .env}
+      AUTH_TEST_DB_NAME: ${AUTH_DB_DATABASE:?Set AUTH_DB_DATABASE in .env}
+      AUTH_TEST_RESULTS: /results
+    volumes:
+      - ./tests:/work:ro
+      - ./test-results:/results
+    depends_on:
+      dashboard:
+        condition: service_started
+volumes:
+  phase_b_postgres:

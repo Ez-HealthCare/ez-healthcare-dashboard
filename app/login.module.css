@@ -1,0 +1,878 @@
+.loginPage {
+  min-height: 100vh;
+  min-height: 100dvh;
+  width: 100%;
+  max-width: 100vw;
+  display: flex;
+  flex-direction: column;
+  background-color: var(--color-patient-background);
+  color: #0f172a;
+  font-family: var(--font-body);
+  overflow-x: clip;
+  box-sizing: border-box;
+}
+
+.loginPage * {
+  box-sizing: border-box;
+}
+
+/* Header */
+.header {
+  min-height: 72px;
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+  flex-shrink: 0;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.headerBrand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.headerLogoBox {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background-color: #00685f;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 8px rgba(0, 104, 95, 0.25);
+  flex-shrink: 0;
+}
+
+.headerBrandText {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.headerTitle {
+  font-family: var(--font-display);
+  font-size: 18px;
+  font-weight: 600;
+  color: #131b2e;
+  line-height: 24px;
+  letter-spacing: -0.025em;
+  white-space: nowrap;
+}
+
+.headerSubtitle {
+  font-size: 10px;
+  font-weight: 700;
+  color: #00685f;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.langSelector {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: 12px;
+  background-color: #cacddd;
+  font-size: 12px;
+  font-weight: 600;
+  color: #3d4947;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.langActive {
+  color: #00685f;
+  font-weight: 700;
+}
+
+.langDivider {
+  color: #94a3b8;
+  opacity: 0.6;
+}
+
+/* Main Container */
+.mainContainer {
+  flex: 1;
+  min-height: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 16px 24px 24px;
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.cardWrapper {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: stretch;
+  width: 100%;
+  max-width: 1080px;
+  border-radius: 24px;
+  overflow: hidden;
+  box-shadow:
+    0 25px 50px -12px rgba(15, 23, 42, 0.14),
+    0 1px 2px rgba(15, 23, 42, 0.05);
+  background-color: #ffffff;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+/* Left Journey Panel */
+.leftPanel {
+  position: relative;
+  background: linear-gradient(155deg, #05483d 0%, #075043 35%, #0b5e50 70%, #156d5e 100%);
+  padding: 36px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  overflow: hidden;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.routeLines {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  pointer-events: none;
+  opacity: 0.3;
+  z-index: 0;
+}
+
+.leftPanelContent {
+  position: relative;
+  z-index: 1;
+  min-width: 0;
+}
+
+.leftBadgeRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.routeMarkBox {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.brandNameLeft {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 700;
+  color: #ffffff;
+}
+
+.emrBadge {
+  padding: 2px 10px;
+  border-radius: 9999px;
+  background: rgba(137, 245, 231, 0.18);
+  border: 1px solid rgba(137, 245, 231, 0.35);
+  color: #89f5e7;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.leftHeading {
+  font-family: var(--font-display);
+  font-size: 28px;
+  font-weight: 700;
+  color: #ffffff;
+  line-height: 1.35;
+  margin-top: 24px;
+  letter-spacing: -0.025em;
+}
+
+.leftSubheading {
+  font-size: 14px;
+  line-height: 22px;
+  color: rgba(209, 250, 229, 0.9);
+  margin-top: 12px;
+  margin-bottom: 24px;
+  max-width: 490px;
+}
+
+.stepsList {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.stepCard {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  min-height: 80px;
+  padding: 16px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.1);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(6px);
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.stepIconBox {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: rgba(0, 104, 95, 0.55);
+  border: 1px solid rgba(137, 245, 231, 0.2);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.stepBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.stepHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.stepTitle {
+  font-size: 15px;
+  font-weight: 600;
+  color: #ffffff;
+}
+
+.stepBadge {
+  font-size: 11px;
+  font-weight: 500;
+  color: #89f5e7;
+  background: rgba(255, 255, 255, 0.1);
+  padding: 2px 8px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+
+.stepDesc {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.72);
+  line-height: 1.45;
+  margin-top: 4px;
+}
+
+.securityBadge {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 24px;
+  position: relative;
+  z-index: 1;
+  color: #d1fae5;
+  font-size: 12px;
+  font-weight: 500;
+  min-width: 0;
+}
+
+/* Right Login Panel */
+.rightPanel {
+  background-color: #ffffff;
+  padding: 28px 32px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.loginCard {
+  width: 100%;
+  max-width: 400px;
+  background-color: #ffffff;
+  border-radius: 16px;
+  padding: 0;
+  box-shadow: none;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.loginCardTitle {
+  font-family: var(--font-display);
+  font-size: 26px;
+  line-height: 1.35;
+  font-weight: 700;
+  color: var(--color-text);
+  margin-bottom: 6px;
+  letter-spacing: -0.01em;
+}
+
+.modeSwitch {
+  display: flex;
+  width: 100%;
+  margin-bottom: 16px;
+}
+
+.modeSwitch > label {
+  flex: 1;
+  text-align: center;
+}
+
+.feedback {
+  margin-bottom: 12px;
+  padding: 12px;
+}
+
+.otpActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-bottom: 8px;
+  gap: 4px 12px;
+}
+
+.loginCardSubtitle {
+  font-size: 14px;
+  color: #64748b;
+  margin-bottom: 16px;
+}
+
+.labelRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 6px;
+}
+
+.fieldLabel {
+  font-size: 13px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.fieldHint {
+  font-size: 12px;
+  color: #64748b;
+  font-weight: 400;
+}
+
+.formItem {
+  margin-bottom: 12px !important;
+}
+
+.inputCustom {
+  height: 44px;
+  border-radius: 10px !important;
+  font-size: 16px;
+  width: 100%;
+}
+
+.checkboxRow {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: -4px;
+  margin-bottom: 12px;
+}
+
+.checkboxLabel {
+  font-size: 13px;
+  color: #334155;
+}
+
+.forgotBtn {
+  background: none;
+  border: none;
+  padding: 0;
+  color: #00685f;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+  font-family: inherit;
+  transition: color 0.15s ease;
+}
+
+.forgotBtn:hover {
+  text-decoration: underline;
+  color: #004d44;
+}
+
+.alertBox {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  border-radius: 10px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.alertError {
+  background-color: #ffe6e3;
+  border: 1px solid #ffb4ab;
+  color: #ba1a1a;
+}
+
+.alertInfo {
+  background-color: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1d4ed8;
+}
+
+.alertIcon {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.alertText {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.45;
+  min-width: 0;
+  word-break: break-word;
+}
+
+.submitBtn {
+  width: 100%;
+  height: 46px;
+  border-radius: 10px !important;
+  background-color: #016960 !important;
+  color: #ffffff !important;
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: none !important;
+  cursor: pointer;
+  box-shadow: 0 2px 6px rgba(1, 105, 96, 0.25) !important;
+  transition: background-color 0.2s ease;
+}
+
+.submitBtn:hover:not(:disabled) {
+  background-color: #005048 !important;
+}
+
+.submitBtn:disabled {
+  opacity: 0.8;
+  cursor: not-allowed;
+}
+
+.registerGuidance {
+  text-align: center;
+  margin-top: 16px;
+  min-width: 0;
+}
+
+.registerGuidanceTitle {
+  font-size: 12px;
+  color: #64748b;
+  font-weight: 500;
+}
+
+.registerGuidanceDesc {
+  font-size: 12px;
+  color: #64748b;
+  margin-top: 3px;
+  line-height: 1.4;
+  word-break: break-word;
+}
+
+.registerGuidanceAction {
+  margin-top: 6px;
+}
+
+.linkBtn {
+  color: #00685f !important;
+  font-weight: 600 !important;
+  padding: 0 !important;
+  height: auto !important;
+  font-size: 13px !important;
+}
+
+.linkBtn:hover {
+  text-decoration: underline;
+  color: #004d44 !important;
+}
+
+.supportBox {
+  margin-top: 18px;
+  background-color: var(--color-patient-highlight);
+  border-radius: 12px;
+  padding: 11px 14px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.supportLeft {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1e3a5f;
+  min-width: 0;
+}
+
+.supportHotlineBadge {
+  background-color: #dbeafe;
+  color: #0284c7;
+  font-weight: 700;
+  font-size: 12px;
+  padding: 4px 10px;
+  border-radius: 6px;
+  text-decoration: none;
+  display: inline-block;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease;
+}
+
+.supportHotlineBadge:hover {
+  background-color: #bfdbfe;
+}
+
+.rightDisclaimer {
+  font-size: 12px;
+  color: var(--color-text-secondary);
+  text-align: center;
+  margin-top: 18px;
+  line-height: 1.45;
+  max-width: 380px;
+  min-width: 0;
+  word-break: break-word;
+}
+
+/* Footer */
+.footer {
+  width: 100%;
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 16px 24px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 12px;
+  color: #64748b;
+  flex-shrink: 0;
+  min-width: 0;
+  box-sizing: border-box;
+}
+
+.footerCopyright {
+  line-height: 1.4;
+  word-break: break-word;
+  min-width: 0;
+}
+
+.footerLinks {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  min-width: 0;
+}
+
+.footerLink {
+  color: #64748b;
+  text-decoration: none;
+  transition: color 0.15s ease;
+  white-space: nowrap;
+}
+
+.footerLink:hover {
+  color: #00685f;
+  text-decoration: underline;
+}
+
+/* The form determines its height: OTP, errors and validation may add content. */
+.loginPage :is(h1, h2, p) {
+  margin-top: 0;
+}
+.loginPage {
+  font-size: 14px;
+  line-height: 1.6;
+}
+.leftHeading {
+  margin-top: 24px !important;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+}
+.loginCardTitle {
+  margin-bottom: 6px;
+}
+.loginCard :global(.ant-input),
+.loginCard :global(.ant-input-affix-wrapper) {
+  font-family: var(--font-body);
+  font-size: 16px;
+}
+.loginCard :global(.ant-form-item-explain) {
+  font-size: 13px;
+  line-height: 1.5;
+}
+.loginCard :global(.ant-checkbox-wrapper) {
+  min-height: 36px;
+  align-items: center;
+  font-size: 13px;
+}
+.modeSwitch :global(.ant-radio-button-wrapper) {
+  min-height: 44px;
+  height: auto;
+  padding: 10px 8px;
+  font-size: 14px;
+  line-height: 22px;
+  white-space: normal;
+}
+.feedback:global(.ant-alert-success) {
+  background: var(--color-success-bg);
+  border-color: var(--color-border);
+}
+.feedback:global(.ant-alert-error) {
+  background: var(--color-error-bg);
+  border-color: var(--color-error);
+}
+.feedback:global(.ant-alert-info) {
+  background: var(--color-info-bg);
+  border-color: var(--color-border);
+}
+.feedback :global(.ant-alert-title),
+.feedback :global(.ant-alert-message) {
+  color: var(--color-text);
+  font-size: 14px;
+  line-height: 20px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.feedback :global(.ant-alert-description) {
+  color: var(--color-text-secondary);
+  font-size: 13px;
+  line-height: 20px;
+  overflow-wrap: anywhere;
+}
+.feedback :global(.ant-alert-content) {
+  min-width: 0;
+}
+.feedback :global(.ant-alert-icon) {
+  font-size: 16px;
+  margin-inline-end: 8px;
+}
+.otpActions :global(.ant-btn) {
+  min-height: 36px;
+  padding-inline: 0;
+  font-size: 13px;
+}
+.otpInput {
+  letter-spacing: 0.18em;
+  font-variant-numeric: tabular-nums;
+}
+.supportBox {
+  margin-top: 16px;
+}
+.supportLeft {
+  flex: 1;
+}
+.supportLeft img {
+  flex-shrink: 0;
+}
+.footer {
+  gap: 12px 24px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.footerCopyright {
+  flex: 1 1 400px;
+}
+.loginPage :is(a, button, input, [role="radio"]):focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+@media (max-width: 1080px) {
+  .leftPanel {
+    padding: 28px;
+  }
+  .rightPanel {
+    padding: 28px;
+  }
+  .leftHeading {
+    font-size: 26px;
+  }
+  .stepCard {
+    gap: 12px;
+    padding: 12px;
+  }
+  .stepHeader {
+    flex-wrap: wrap;
+    gap: 4px 8px;
+  }
+}
+@media (max-height: 800px) and (min-width: 901px) {
+  .header {
+    min-height: 64px;
+  }
+  .leftPanel,
+  .rightPanel {
+    padding: 24px 28px;
+  }
+  .leftHeading {
+    margin-top: 20px !important;
+    font-size: 26px;
+  }
+  .leftSubheading {
+    margin-bottom: 16px;
+  }
+  .stepCard {
+    min-height: 0;
+    padding: 12px;
+  }
+  .stepsList {
+    gap: 10px;
+  }
+  .rightDisclaimer {
+    display: none;
+  }
+}
+@media (max-width: 900px) {
+  .header {
+    min-height: 64px;
+    padding-inline: 20px;
+  }
+  .mainContainer {
+    padding: 12px 20px 24px;
+  }
+  .cardWrapper {
+    grid-template-columns: minmax(0, 1fr);
+    max-width: 480px;
+  }
+  .leftPanel {
+    display: none;
+  }
+  .rightPanel {
+    padding: 28px;
+  }
+  .footer {
+    flex-direction: column;
+    text-align: center;
+    padding: 12px 20px 20px;
+  }
+  .footerCopyright {
+    flex: auto;
+  }
+  .footerLinks {
+    justify-content: center;
+  }
+}
+@media (max-width: 480px) {
+  .header {
+    padding-inline: 16px;
+  }
+  .mainContainer {
+    padding: 8px 16px 20px;
+  }
+  .cardWrapper {
+    border-radius: 16px;
+  }
+  .rightPanel {
+    padding: 24px 20px;
+  }
+  .loginCardTitle {
+    font-size: 24px;
+  }
+  .headerLogoBox {
+    width: 36px;
+    height: 36px;
+  }
+  .headerTitle {
+    font-size: 17px;
+  }
+  .footerLinks {
+    gap: 8px 12px;
+  }
+  .supportBox {
+    flex-wrap: wrap;
+  }
+  .supportLeft {
+    flex-basis: 150px;
+  }
+  .loginCard :global(.ant-checkbox-wrapper),
+  .otpActions :global(.ant-btn) {
+    min-height: 44px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .loginPage :is(a, button) {
+    transition: none;
+  }
+}
+
+/* Keep Ant Design's component resets from flattening the form spacing. */
+.loginCard .modeSwitch {
+  display: flex;
+  width: 100%;
+  margin-bottom: 16px;
+}
+.loginCard .feedback {
+  margin: 0 0 12px;
+  padding: 12px;
+}
+.loginCard :global(.ant-input-disabled),
+.loginCard :global(.ant-input-affix-wrapper-disabled) :global(.ant-input) {
+  color: var(--color-text-secondary);
+  -webkit-text-fill-color: var(--color-text-secondary);
+}
+
+/* A prefixed/password input has one focus boundary on its outer wrapper. */
+.loginCard :global(.ant-input-affix-wrapper) > input:global(.ant-input) {
+  border: 0;
+  outline: none;
+  box-shadow: none;
+  background: transparent;
+  border-radius: 0;
+}
+
+/* Keep browser-saved credentials on the same neutral surface as typed text. */
+.loginCard input:autofill,
+.loginCard input:-webkit-autofill,
+.loginCard input:-webkit-autofill:hover,
+.loginCard input:-webkit-autofill:focus,
+.loginCard input:-webkit-autofill:active {
+  -webkit-box-shadow: 0 0 0 1000px white inset;
+  box-shadow: 0 0 0 1000px white inset;
+  -webkit-text-fill-color: var(--color-text);
+  caret-color: var(--color-text);
+}
+
+.loginCard :global(.ant-input-affix-wrapper-disabled) input:-webkit-autofill {
+  -webkit-text-fill-color: var(--color-text-secondary);
+}

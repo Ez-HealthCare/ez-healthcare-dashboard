@@ -1,0 +1,771 @@
+.overview,
+.journey {
+  min-width: 0;
+  padding: var(--space-24);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+.overview {
+  margin-top: 0;
+  border-left: 4px solid var(--patient-brand);
+}
+.overviewHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12);
+  padding-bottom: var(--space-20);
+  margin-bottom: var(--space-24);
+  border-bottom: 1px solid var(--color-border);
+}
+.label,
+.kicker {
+  color: var(--color-text-secondary);
+  font-size: var(--text-body-staff);
+  font-weight: 600;
+}
+.status {
+  padding: var(--space-4) var(--space-12);
+  border-radius: var(--radius-pill);
+  color: var(--color-primary);
+  background: var(--color-selected);
+  font-size: var(--text-body-staff);
+  font-weight: 600;
+}
+.overview[data-tone="warning"] .status {
+  color: var(--color-warning);
+  background: var(--color-warning-bg);
+}
+.overview[data-tone="success"] .status {
+  color: var(--color-success);
+  background: var(--color-success-bg);
+}
+.overviewGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-32);
+  align-items: start;
+}
+.nextAction {
+  min-width: 0;
+}
+.nextAction h2 {
+  overflow-wrap: anywhere;
+  margin: var(--space-8) 0 var(--space-12);
+  font-size: 26px;
+  line-height: 1.4;
+  font-weight: 700;
+  letter-spacing: -0.5px;
+  text-wrap: balance;
+}
+.nextAction > p,
+.empty > p {
+  color: var(--color-text-secondary);
+  font-size: var(--text-body-patient);
+  line-height: 1.7;
+}
+.actionRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-16);
+  margin-top: var(--space-24);
+}
+.primaryAction,
+.secondaryAction {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8);
+  min-height: 44px;
+  padding: var(--space-12) var(--space-16);
+  border-radius: var(--radius-control);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.primaryAction {
+  border: 1px solid var(--patient-cta);
+  background: var(--patient-cta);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  color: var(--color-on-primary);
+}
+.primaryAction:hover {
+  background: var(--patient-cta-hover);
+  color: var(--color-on-primary);
+}
+.secondaryAction {
+  color: var(--color-primary);
+  border: 1px solid var(--color-primary);
+  background: var(--color-surface);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.secondaryAction:hover {
+  background: var(--color-patient-highlight);
+}
+.primaryAction svg,
+.secondaryAction svg {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+}
+.visitFacts {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  order: -1;
+  gap: var(--space-16);
+  min-width: 0;
+}
+.ticket {
+  display: grid;
+  gap: var(--space-8);
+  padding: 0 var(--space-20) 0 0;
+  border-right: 1px solid var(--color-border);
+  border-radius: 0;
+  background: var(--color-surface);
+  color: var(--color-text);
+}
+.ticket > span {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  font-size: var(--text-body-staff);
+}
+.ticket svg {
+  width: 20px;
+  height: 20px;
+}
+.ticket strong {
+  font-size: 44px;
+  color: var(--patient-brand);
+  font-weight: 700;
+  line-height: 1.3;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.ticket small {
+  font-size: var(--text-body-staff);
+}
+.destination {
+  display: flex;
+  align-items: start;
+  gap: var(--space-12);
+  padding: 0;
+  background: var(--color-surface);
+  border-radius: var(--radius-soft);
+}
+.destination > svg {
+  width: 22px;
+  height: 22px;
+  color: var(--color-primary);
+  flex-shrink: 0;
+}
+.destination > div {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+.destination span,
+.destination small {
+  color: var(--color-text-secondary);
+  font-size: var(--text-body-staff);
+}
+.destination strong {
+  font-size: var(--text-body-patient);
+  overflow-wrap: anywhere;
+}
+.sectionHeading {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12);
+  margin-bottom: var(--space-24);
+}
+.sectionIcon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 44px;
+  height: 44px;
+  background: var(--color-selected);
+  color: var(--color-primary);
+  border-radius: var(--radius-soft);
+}
+.sectionIcon svg {
+  width: 22px;
+  height: 22px;
+}
+.sectionHeading h2 {
+  font-size: var(--text-h2);
+  font-weight: 700;
+}
+.sectionHeading p {
+  font-size: var(--text-body-staff);
+  color: var(--color-text-secondary);
+}
+.currentStage {
+  display: flex;
+  gap: var(--space-12);
+  align-items: center;
+  padding: var(--space-16);
+  margin-bottom: var(--space-20);
+  background: var(--color-patient-highlight);
+  border-radius: var(--radius-soft);
+}
+.currentStage > svg {
+  width: 22px;
+  height: 22px;
+  flex-shrink: 0;
+  color: var(--color-primary);
+}
+.currentStage > div {
+  display: grid;
+  gap: var(--space-4);
+}
+.currentStage span {
+  font-size: var(--text-meta);
+  color: var(--color-text-secondary);
+}
+.currentStage strong {
+  font-size: var(--text-body-patient);
+}
+.progressSummary {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--space-8);
+  margin-block: var(--space-20);
+  font-size: var(--text-body-staff);
+}
+.progressSummary span {
+  color: var(--color-text-secondary);
+}
+.timeline {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.timeline > li {
+  position: relative;
+  display: flex;
+  gap: var(--space-16);
+  padding-bottom: var(--space-24);
+}
+.timeline > li:not(:last-child)::before {
+  content: "";
+  position: absolute;
+  left: 17px;
+  top: 34px;
+  bottom: 0;
+  width: 2px;
+  background: var(--color-border);
+}
+.timeline > li[data-state="done"]::before {
+  background: var(--color-primary);
+}
+.node {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border: 1px solid var(--color-border);
+  border-radius: 50%;
+  background: var(--color-patient-background);
+  color: var(--color-text-secondary);
+  font-size: var(--text-body-staff);
+  font-weight: 600;
+}
+.node svg {
+  width: 18px;
+  height: 18px;
+}
+[data-state="done"] .node {
+  background: var(--color-selected);
+  border-color: var(--color-selected);
+  color: var(--color-primary);
+}
+[data-state="current"] .node {
+  border: 2px solid var(--color-primary);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+.stepBody {
+  flex: 1;
+  min-width: 0;
+  padding-top: var(--space-4);
+}
+.stepHeading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: start;
+  gap: var(--space-8);
+}
+.stepHeading h3 {
+  font-size: var(--text-body-patient);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.stepStatus {
+  font-size: var(--text-meta);
+  color: var(--color-text-secondary);
+  background: var(--color-patient-background);
+  padding: var(--space-4) var(--space-8);
+  border-radius: var(--radius-pill);
+}
+[data-state="done"] .stepStatus {
+  color: var(--color-success);
+  background: var(--color-success-bg);
+}
+[data-state="current"] .stepStatus {
+  color: var(--color-primary);
+  background: var(--color-selected);
+}
+[data-state="skipped"] .stepStatus {
+  color: var(--color-warning);
+  background: var(--color-warning-bg);
+}
+.stepBody > p {
+  display: flex;
+  align-items: start;
+  gap: var(--space-8);
+  margin-top: var(--space-8);
+  font-size: var(--text-body-staff);
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+.stepBody > p svg {
+  width: 16px;
+  height: 20px;
+  flex-shrink: 0;
+}
+.footnote,
+.updatedAt {
+  color: var(--color-text-secondary);
+  font-size: var(--text-meta);
+  line-height: 1.7;
+}
+.updatedAt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-4);
+  border-top: 1px solid var(--color-border);
+  padding-top: var(--space-16);
+  margin-top: var(--space-16);
+}
+.updatedAt svg {
+  width: 16px;
+  height: 16px;
+}
+.journeyEmpty {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-12);
+  padding-block: var(--space-16);
+}
+.journeyEmpty > svg {
+  width: 28px;
+  height: 28px;
+  color: var(--color-primary);
+}
+.journeyEmpty h3 {
+  font-size: var(--text-body-patient);
+  font-weight: 600;
+}
+.journeyEmpty p {
+  font-size: var(--text-body-staff);
+  color: var(--color-text-secondary);
+}
+.empty {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-16);
+}
+.empty h2 {
+  font-size: var(--text-h2);
+  font-weight: 700;
+}
+.empty :global(.ant-btn) {
+  min-height: 44px;
+  height: auto;
+  white-space: normal;
+}
+.journey {
+  scroll-margin-top: var(--space-24);
+}
+.journey:focus-visible,
+.overview :is(a, button):focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 4px;
+}
+@media (max-width: 767px) {
+  .overview,
+  .journey {
+    padding: var(--space-20);
+  }
+  .overviewHeader {
+    padding-bottom: var(--space-16);
+    margin-bottom: var(--space-20);
+  }
+  .overviewGrid {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-24);
+  }
+  .nextAction h2 {
+    font-size: 23px;
+  }
+  .actionRow {
+    gap: var(--space-8);
+  }
+  .primaryAction,
+  .secondaryAction {
+    width: 100%;
+    text-align: center;
+  }
+  .ticket {
+    padding: var(--space-16);
+  }
+  .ticket strong {
+    font-size: 28px;
+  }
+  .sectionHeading {
+    align-items: start;
+  }
+}
+
+.journeyGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr);
+  align-items: start;
+  gap: var(--space-24);
+  margin-top: var(--space-16);
+}
+.journeyGrid > * {
+  min-width: 0;
+}
+.stepToggle {
+  display: inline-flex;
+  align-items: start;
+  gap: var(--space-8);
+  min-height: 44px;
+  padding: var(--space-4) 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+.stepToggle > svg {
+  width: 16px;
+  height: 24px;
+  flex-shrink: 0;
+  color: var(--color-primary);
+}
+.stepToggle[aria-expanded="true"] > svg {
+  transform: rotate(90deg);
+}
+.stepToggle:hover {
+  color: var(--color-primary);
+}
+.stepToggle:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+  border-radius: var(--radius-small);
+}
+.timeline > li[data-focus="true"] .stepBody {
+  padding: var(--space-12);
+  border: 1px solid var(--color-primary);
+  border-radius: var(--radius-soft);
+  background: var(--color-patient-highlight);
+}
+.focusLabel,
+.floor {
+  display: inline-flex;
+  margin: var(--space-8) var(--space-8) 0 0;
+  color: var(--color-primary);
+  font-size: var(--text-meta);
+}
+.focusLabel {
+  font-weight: 600;
+}
+.stepDetail {
+  padding: var(--space-16);
+  margin-top: var(--space-12);
+  background: var(--color-patient-background);
+  border-radius: var(--radius-control);
+  font-size: var(--text-body-staff);
+}
+.stepDetail strong {
+  font-size: var(--text-body-staff);
+  font-weight: 600;
+}
+.stepDetail p {
+  margin-top: var(--space-8);
+  line-height: 1.7;
+  color: var(--color-text-secondary);
+  overflow-wrap: anywhere;
+}
+.stepDetail .returnHint {
+  padding-top: var(--space-8);
+  border-top: 1px solid var(--color-border);
+}
+@media (max-width: 1100px) {
+  .journeyGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 767px) {
+  .journeyGrid {
+    gap: var(--space-16);
+  }
+}
+
+.stepHeading h3 {
+  min-width: 0;
+  flex: 1 1 160px;
+}
+.stepToggle {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.dashboardGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.65fr) minmax(300px, 1fr);
+  align-items: start;
+  gap: var(--space-24);
+  margin-top: var(--space-16);
+}
+.column {
+  display: grid;
+  gap: var(--space-24);
+  min-width: 0;
+}
+.information,
+.support {
+  min-width: 0;
+  padding: var(--space-24);
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  box-shadow: var(--shadow-card);
+}
+.information .sectionHeading {
+  justify-content: space-between;
+  margin-bottom: var(--space-20);
+}
+.informationList {
+  margin: 0;
+  display: grid;
+  gap: var(--space-16);
+}
+.informationList dt {
+  display: flex;
+  align-items: center;
+  gap: var(--space-8);
+  color: var(--color-text-secondary);
+  font-size: var(--text-body-staff);
+}
+.informationList dd {
+  margin: var(--space-4) 0 0 28px;
+  overflow-wrap: anywhere;
+}
+.recordLink {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8);
+  min-height: 44px;
+  margin-top: var(--space-12);
+  color: var(--color-primary);
+  font-size: var(--text-body-staff);
+}
+.support {
+  position: relative;
+  overflow: hidden;
+  min-height: 250px;
+  background: linear-gradient(120deg, #fff, #e6fffa 56%, #fff7ed);
+}
+.nurse {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  width: 130px;
+  height: auto;
+  pointer-events: none;
+  user-select: none;
+}
+.supportContent {
+  position: relative;
+  max-width: calc(100% - 100px);
+}
+.support h2 {
+  font-size: var(--text-h2);
+  font-weight: 600;
+  margin-top: var(--space-12);
+  overflow-wrap: anywhere;
+}
+.support p {
+  font-size: var(--text-body-staff);
+  color: var(--color-text-secondary);
+  margin-top: var(--space-12);
+  overflow-wrap: anywhere;
+}
+.support .secondaryAction {
+  margin-top: var(--space-16);
+  padding: var(--space-8) var(--space-12);
+  font-size: var(--text-body-staff);
+  max-width: 100%;
+}
+.support button:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 3px;
+}
+.directions {
+  margin-top: var(--space-16);
+  padding: var(--space-16);
+  border-radius: var(--radius-soft);
+  background: var(--color-selected);
+  font-size: var(--text-body-staff);
+  overflow-wrap: anywhere;
+}
+.directions[hidden] {
+  display: none;
+}
+.directions p {
+  margin-top: var(--space-8);
+}
+.notifications {
+  margin-top: var(--space-24);
+}
+.milestones {
+  list-style: none;
+  padding: 0;
+  margin: 0 0 var(--space-24);
+  display: grid;
+  gap: var(--space-20);
+}
+.milestones li {
+  display: flex;
+  align-items: start;
+  gap: var(--space-12);
+}
+.milestones strong {
+  font-size: var(--text-body-patient);
+}
+.milestones p {
+  font-size: var(--text-body-staff);
+  color: var(--color-text-secondary);
+  margin-top: var(--space-4);
+}
+@media (max-width: 900px) {
+  .dashboardGrid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 767px) {
+  .dashboardGrid,
+  .column {
+    gap: var(--space-16);
+  }
+  .information,
+  .support {
+    padding: var(--space-20);
+  }
+  .ticket {
+    padding: 0;
+    border-right: 0;
+  }
+  .ticket strong {
+    font-size: 36px;
+  }
+  .visitFacts {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .support .secondaryAction {
+    width: auto;
+  }
+}
+
+.arrivalHint {
+  font-size: 14px;
+  color: var(--color-text-secondary);
+  line-height: 1.7;
+  margin-block: 12px;
+}
+.arrivalConfirmation {
+  margin-block: 16px;
+}
+.arrivalConfirmation :global(.ant-checkbox-wrapper) {
+  min-height: 44px;
+  align-items: center;
+  font: 400 14px/1.6 var(--font-body);
+}
+.arrivalSteps {
+  margin-block: 16px;
+  padding-left: 24px;
+  display: grid;
+  gap: 12px;
+  text-align: left;
+  color: var(--color-text);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+.empty > .arrivalHint {
+  font-size: 14px;
+  margin: 0;
+}
+.empty > .actionRow {
+  justify-self: stretch;
+  margin-top: 0;
+}
+.empty > .arrivalConfirmation {
+  margin: 0;
+}
+.arrivalSteps {
+  list-style: decimal;
+}
+@media (max-width: 767px) {
+  .empty > .actionRow :global(.ant-btn) {
+    width: 100%;
+  }
+}
+
+.milestones {
+  gap: 12px;
+}
+.milestones strong {
+  font-size: 16px;
+  line-height: 1.5;
+}
+.milestones p {
+  font-size: 14px;
+  line-height: 1.6;
+}
+.progressSummary {
+  gap: 8px;
+  margin-block: 16px 8px;
+}
+.progressSummary h3 {
+  font: 600 16px/1.5 var(--font-body);
+}
+.progressSummary > span {
+  font-size: 14px;
+}
+.stepHeading h3,
+.stepToggle {
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.5;
+}
