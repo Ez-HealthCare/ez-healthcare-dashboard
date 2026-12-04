@@ -28,6 +28,7 @@ export interface VisitDossier {
     dateOfBirth?: string;
     gender?: string;
     allergies?: string[];
+    isPregnant?: boolean;
   };
   currentDepartment?: { id: string; code: string; name: string; floor?: number; roomType?: string };
   currentDoctor?: { id: string; name: string };

@@ -14,3 +14,8 @@ export function adminErrorText(
     ? e.message
     : fallback;
 }
+
+export function isAdminConflict(error: unknown): boolean {
+  const value = error as { status?: number; response?: { status?: number } } | null;
+  return value?.status === 409 || value?.response?.status === 409;
+}

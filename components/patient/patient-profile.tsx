@@ -4,7 +4,7 @@ import { formatDate } from "@/lib/display-format";
 import { useRef, useState } from "react";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { clinicalErrorMessage } from "@/lib/clinical-error";
-import { Alert, Button, Form, Input, Select, Spin, message } from "antd";
+import { Alert, Button, Form, Input, Radio, Select, Spin, message } from "antd";
 import { useRouter } from "next/navigation";
 import { clinicalActions, useClinicalData } from "@/hooks/use-clinical";
 import { ROUTES } from "@/lib/constants/routes";
@@ -103,10 +103,7 @@ function ProfileForm({
             </div>
             <div>
               <dt>Giới tính</dt>
-              <dd>
-                {{ MALE: "Nam", FEMALE: "Nữ", OTHER: "Khác" }[profile.gender || ""] ||
-                  "Chưa cập nhật"}
-              </dd>
+              <dd>{{ MALE: "Nam", FEMALE: "Nữ" }[profile.gender || ""] || "Chưa cập nhật"}</dd>
             </div>
           </dl>
           <div className={styles.summaryNote}>
@@ -256,6 +253,23 @@ function ProfileForm({
               <h3>Thông tin sức khỏe</h3>
               <p>Ghi nhận các dị ứng bạn đã biết để nhân viên y tế tham khảo.</p>
             </div>
+            <Form.Item
+              noStyle
+              shouldUpdate={(previous, current) => previous.gender !== current.gender}
+            >
+              {({ getFieldValue }) =>
+                getFieldValue("gender") === "FEMALE" ? (
+                  <Form.Item name="isPregnant" label="Hiện đang mang thai">
+                    <Radio.Group
+                      options={[
+                        { value: true, label: "Có" },
+                        { value: false, label: "Không" },
+                      ]}
+                    />
+                  </Form.Item>
+                ) : null
+              }
+            </Form.Item>
             <Form.Item
               className={styles.fullWidth}
               label="Dị ứng đã biết"

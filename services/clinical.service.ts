@@ -15,15 +15,10 @@ import type {
   Department,
   IntakeInput,
   PatientProfile,
-  ReceptionRequest,
-  ReceptionRequestDraft,
   UpdatePatientProfileInput,
   NotificationItem,
   NotificationFilter,
   NotificationPage,
-  AppointmentCheckInResult,
-  AppointmentStatus,
-  ReceptionAppointment,
   ReceptionPatient,
   ReceptionVisit,
 } from "@/lib/types/clinical";
@@ -51,24 +46,6 @@ export const clinicalService = {
         },
       })
       .then((r) => r.data),
-  currentReceptionRequest: () =>
-    http.get<ReceptionRequest | null>(path("reception-requests/me/current")).then((r) => r.data),
-  pendingReceptionRequests: (search?: string) =>
-    http
-      .get<ReceptionRequest[]>(path("reception-requests/reception/pending"), {
-        params: search ? { search } : undefined,
-      })
-      .then((r) => r.data),
-  confirmReceptionRequest: (id: string) =>
-    http.post(path(`reception-requests/reception/${id}/confirm`)).then((r) => r.data),
-  rejectReceptionRequest: (id: string, reason: string) =>
-    http.put(path(`reception-requests/reception/${id}/reject`), { reason }).then((r) => r.data),
-  saveReceptionRequestDraft: (input: ReceptionRequestDraft) =>
-    http.put<ReceptionRequest>(path("reception-requests/me/draft"), input).then((r) => r.data),
-  submitReceptionRequest: () =>
-    http.post<ReceptionRequest>(path("reception-requests/me/submit")).then((r) => r.data),
-  cancelReceptionRequest: () =>
-    http.put<ReceptionRequest>(path("reception-requests/me/cancel")).then((r) => r.data),
   myProfile: () => http.get<PatientProfile>(path("users/me/profile")).then((r) => r.data),
   updateMyProfile: (input: UpdatePatientProfileInput) =>
     http.put<PatientProfile>(path("users/me/profile"), input).then((r) => r.data),
@@ -141,20 +118,6 @@ export const clinicalService = {
       }>(path("visits/triage/history"), { params: query })
       .then((r) => r.data),
   triageQueue: () => http.get<ReceptionVisit[]>(path("visits/triage/queue")).then((r) => r.data),
-  receptionAppointments: (params?: { search?: string; status?: AppointmentStatus }) =>
-    http
-      .get<ReceptionAppointment[]>(path("appointments/reception/today"), { params })
-      .then((r) => r.data),
-  checkInAppointment: (appointmentId: string) =>
-    http
-      .post<AppointmentCheckInResult>(
-        path(`appointments/${appointmentId}/reception/check-in`),
-        {},
-        { headers: { "Idempotency-Key": key() } }
-      )
-      .then((r) => r.data),
-  cancelAppointment: (appointmentId: string, reason: string) =>
-    http.put(path(`appointments/${appointmentId}/cancel`), { reason }).then((r) => r.data),
   expiredReceptionQueue: (businessDate?: string) =>
     http
       .get<ReceptionVisit[]>(path("visits/reception/expired"), {
@@ -222,12 +185,18 @@ export const clinicalService = {
         input
       )
       .then((r) => r.data),
-  assign: (visitId: string, departmentCode: string, overrideReason?: string) =>
+  assign: (
+    visitId: string,
+    departmentCode: string,
+    overrideReason?: string,
+    keywordReview?: { keywordReviewConfirmed: boolean; keywordReviewToken: string },
+    idempotencyKey?: string
+  ) =>
     http
       .post(
         path(`visits/${visitId}/assign-clinic`),
-        { departmentCode, overrideReason },
-        { headers: { "Idempotency-Key": key() } }
+        { departmentCode, overrideReason, ...keywordReview },
+        { headers: { "Idempotency-Key": idempotencyKey || key() } }
       )
       .then((r) => r.data),
   reissueClinicTicket: (visitId: string, reason: string) =>

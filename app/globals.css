@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "./design-tokens.css";
 @import "./workspace-layout.css";
+@import "./feedback.css";
 
 :root {
   --background: var(--color-background);

@@ -19,10 +19,10 @@ export interface LoginFormValues {
   confirmPassword?: string;
 }
 
-export function useLogin() {
+export function useLogin(initialView: "login" | "register" = "login") {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
-  const [view, setView] = useState<LoginView>("login");
+  const [view, setView] = useState<LoginView>(initialView);
   const [mode, setMode] = useState<"patient" | "staff">("patient");
   const [otpEmail, setOtpEmail] = useState("");
   const [error, setError] = useState("");
@@ -275,12 +275,14 @@ export function useLogin() {
     setError("");
     setSuccessMessage("");
     setView("register");
+    router.push(ROUTES.REGISTER);
   };
 
   const goToLogin = () => {
     setError("");
     setSuccessMessage("");
     setView("login");
+    router.push(ROUTES.LOGIN);
   };
 
   return {

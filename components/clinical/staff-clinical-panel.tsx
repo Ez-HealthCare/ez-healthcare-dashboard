@@ -1,11 +1,12 @@
 "use client";
 import { vietnameseSymptomName } from "@/lib/symptom-labels";
 
+import { KeywordReviewPanel } from "./keyword-review";
 import { NurseSymptoms } from "./nurse-symptoms";
 import type { TriageRecommendation } from "@/lib/types/clinical";
 import { useSearchParams } from "next/navigation";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Alert,
   Button,
@@ -14,6 +15,7 @@ import {
   Input,
   InputNumber,
   Modal,
+  Radio,
   Select,
   Space,
   Table,
@@ -80,6 +82,10 @@ function NursePanelContent({
 
   const [assigning, setAssigning] = useState<ReceptionVisit>();
   const [recommendation, setRecommendation] = useState<TriageRecommendation>();
+  const [confirmedKeywordToken, setConfirmedKeywordToken] = useState("");
+  const [reviewLoading, setReviewLoading] = useState(false);
+  const [reviewNeedsReload, setReviewNeedsReload] = useState(false);
+  const assignmentRequest = useRef(0);
   const [overrideReason, setOverrideReason] = useState("");
   const [departmentCode, setDepartmentCode] = useState<string>();
   const [suggestedDepartmentCode, setSuggestedDepartmentCode] = useState<string>();
@@ -95,16 +101,72 @@ function NursePanelContent({
   const [form] = Form.useForm<IntakeInput>();
   const values = Form.useWatch([], form);
   const preview = news2Preview(values || {});
+  const reloadAssignment = async () => {
+    if (!assigning || reviewLoading) return;
+    const request = ++assignmentRequest.current;
+    setReviewLoading(true);
+    setConfirmedKeywordToken("");
+    try {
+      const result = await clinicalActions.visitRecommendation(assigning.visitId);
+      if (request !== assignmentRequest.current) return;
+      setRecommendation(result);
+      setReviewNeedsReload(false);
+      setSuggestedDepartmentCode(result.recommendedDepartment?.code);
+      setActionError("");
+    } catch (error) {
+      if (request === assignmentRequest.current) {
+        setRecommendation(undefined);
+        setActionError(clinicalErrorMessage(error));
+      }
+    } finally {
+      if (request === assignmentRequest.current) setReviewLoading(false);
+    }
+  };
+  const assignmentBlocked = submitting
+    ? "Đang xác nhận phân phòng…"
+    : reviewLoading
+      ? "Đang tải thông tin phân phòng…"
+      : !assigning?.intakeCompleted
+        ? "Cần hoàn tất sàng lọc trước khi phân phòng."
+        : reviewNeedsReload
+          ? "Tải lại đề xuất và đối chiếu trước khi thử lại."
+          : !recommendation?.keywordReview
+            ? "Chưa tải được đề xuất. Hãy thử tải lại."
+            : !departmentCode
+              ? "Chọn phòng tiếp nhận để tiếp tục."
+              : !departments.data?.some(
+                    (item) =>
+                      item.code === departmentCode &&
+                      item.roomType === "CONSULTATION" &&
+                      item.isActive !== false
+                  )
+                ? "Phòng đã chọn không còn tiếp nhận. Hãy chọn phòng khác."
+                : departmentCode !== suggestedDepartmentCode && !overrideReason.trim()
+                  ? "Nhập lý do chọn khác gợi ý hoặc chọn thủ công."
+                  : recommendation.keywordReview.required &&
+                      confirmedKeywordToken !== recommendation.keywordReview.token
+                    ? "Tích xác nhận đã đối chiếu để tiếp tục."
+                    : "";
+  const assignmentErrorRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (assigning && actionError) assignmentErrorRef.current?.focus({ preventScroll: true });
+  }, [assigning, actionError]);
+  const [assignmentDirty, setAssignmentDirty] = useState(false);
+  const assignmentKey = useRef<{ fingerprint: string; key: string } | null>(null);
   const [toast, context] = message.useMessage();
+  const [sampleModal, sampleModalContext] = Modal.useModal();
 
-  const act = async (action: () => Promise<unknown>, success: string) => {
+  const act = async (
+    action: () => Promise<unknown>,
+    success: string | ((result: unknown) => string)
+  ) => {
     if (lock.current) return false;
     lock.current = true;
     setActionError("");
     try {
       setSubmitting(true);
-      await action();
-      toast.success(success);
+      const result = await action();
+      toast.success(typeof success === "function" ? success(result) : success);
       await Promise.all([queue.refresh(), expired.refresh()]);
       return true;
     } catch (error) {
@@ -157,13 +219,16 @@ function NursePanelContent({
           row.nurseDeclaration?.symptomSeverity ??
           row.patientDeclaration?.symptomSeverity ??
           row.symptomSeverity,
+        patientNote: row.nurseDeclaration?.patientNote ?? row.patientDeclaration?.patientNote,
         allergies: row.patient.allergies,
+        isPregnant: row.patient.isPregnant,
       }
     );
   };
   return (
     <>
       {context}
+      {sampleModalContext}
       {requestedVisit && !queue.loading && !selected && (
         <Alert
           type="info"
@@ -185,7 +250,7 @@ function NursePanelContent({
           }
         />
       )}
-      {actionError && (
+      {actionError && !assigning && (
         <Alert type="error" showIcon title="Chưa lưu được thao tác" description={actionError} />
       )}
       {changes.dirty && <p role="status">Phiếu sàng lọc có nội dung chưa lưu.</p>}
@@ -205,8 +270,12 @@ function NursePanelContent({
           }}
           onOpen={openVisit}
           onAssign={async (row) => {
+            const request = ++assignmentRequest.current;
+            setConfirmedKeywordToken("");
+            setReviewNeedsReload(false);
             try {
               const result = await clinicalActions.visitRecommendation(row.visitId);
+              if (request !== assignmentRequest.current) return;
               setRecommendation(result);
               setSuggestedDepartmentCode(result.recommendedDepartment?.code);
               setDepartmentCode(
@@ -218,6 +287,7 @@ function NursePanelContent({
               );
               setOverrideReason("");
               setActionError("");
+              setAssignmentDirty(false);
               setAssigning(row);
             } catch (error) {
               setActionError(clinicalErrorMessage(error));
@@ -418,7 +488,13 @@ function NursePanelContent({
                 form={form}
                 className={nurseStyles.intakeForm}
                 layout="vertical"
-                onValuesChange={() => {
+                onValuesChange={(changed) => {
+                  if (
+                    ["chiefComplaint", "patientNote", "symptomCodes", "noCurrentSymptoms"].some(
+                      (key) => key in changed
+                    )
+                  )
+                    form.setFieldValue("freeTextSymptomsVerified", false);
                   changes.markDirty();
                   setRecommendation(undefined);
                   setSuggestedDepartmentCode(undefined);
@@ -478,6 +554,9 @@ function NursePanelContent({
                     setSelected(undefined);
                     if (!emergency) {
                       setActionError("");
+                      setConfirmedKeywordToken("");
+                      setReviewNeedsReload(false);
+                      setAssignmentDirty(false);
                       setAssigning({
                         ...selected,
                         vital: values,
@@ -516,7 +595,9 @@ function NursePanelContent({
                     recommendation
                       ? recommendation.status === "INSUFFICIENT_DATA"
                         ? "Chưa đủ căn cứ gợi ý"
-                        : "Gợi ý từ triệu chứng đã xác minh"
+                        : recommendation.status === "REVIEW_REQUIRED"
+                          ? "Cần Điều dưỡng xem xét"
+                          : "Gợi ý từ triệu chứng đã xác minh"
                       : "Lưu bổ sung để cập nhật gợi ý phân phòng"
                   }
                   description={
@@ -538,7 +619,11 @@ function NursePanelContent({
                   }
                 />
                 <details className={nurseStyles.samples}>
-                  <summary id="nurse-cases-label">Ca bệnh mẫu chuẩn (Y Hà Nội 2020)</summary>
+                  <summary id="nurse-cases-label">Ca mẫu kiểm thử · 4 bệnh / 3 chuyên khoa</summary>
+                  <p>
+                    Chỉ dùng trên hồ sơ giả lập. Mỗi ca điền triệu chứng và sinh hiệu mẫu; bạn cần
+                    lưu bổ sung để cập nhật gợi ý. Tên ca không phải kết luận chẩn đoán.
+                  </p>
                   <Space wrap role="group" aria-labelledby="nurse-cases-label">
                     {NURSE_CASES.map((sample) => (
                       <Button
@@ -547,10 +632,20 @@ function NursePanelContent({
                         shape="round"
                         danger={sample.intake.isRedFlag}
                         onClick={() => {
-                          changes.markDirty();
-                          form.setFieldsValue(sample.intake);
-                          setSuggestedDepartmentCode(undefined);
-                          setRecommendation(undefined);
+                          sampleModal.confirm({
+                            title: "Điền ca mẫu vào phiếu đang mở?",
+                            content:
+                              "Thao tác thay nội dung triệu chứng và sinh hiệu đang nhập bằng dữ liệu giả lập. Chưa ghi vào hồ sơ; bản tự khai của bệnh nhân được giữ nguyên.",
+                            okText: "Điền ca mẫu",
+                            cancelText: "Giữ phiếu hiện tại",
+                            onOk: () => {
+                              changes.markDirty();
+                              form.setFieldsValue(sample.intake);
+                              setSuggestedDepartmentCode(undefined);
+                              setRecommendation(undefined);
+                              setConfirmedKeywordToken("");
+                            },
+                          });
                         }}
                       >
                         {sample.label}
@@ -575,11 +670,30 @@ function NursePanelContent({
                             : "default"
                     }
                   >
-                    NEWS2 xem trước: {preview.score ?? "chưa đủ dữ liệu"}
+                    Điểm sinh hiệu tham khảo (5 thông số): {preview.score ?? "chưa đủ dữ liệu"}
                     {preview.risk &&
-                      ` · ${preview.risk === "HIGH" ? "Nguy cơ cao" : preview.risk === "MEDIUM" ? "Trung bình" : "Thấp"}`}
+                      ` · ${preview.risk === "HIGH" ? "Cảnh báo cao" : preview.risk === "MEDIUM" ? "Cần chú ý" : "Theo ngưỡng phần mềm"}`}
                   </Tag>
-                  <p>Ước tính từ 5 sinh hiệu; chưa tính oxy bổ sung và mức độ ý thức.</p>
+                  <p>
+                    Đây là tổng điểm tham khảo từ nhịp thở, SpO₂, huyết áp tâm thu, mạch và nhiệt
+                    độ; chưa phải NEWS2 đầy đủ.
+                  </p>
+                  <details>
+                    <summary>NEWS2 là gì?</summary>
+                    <p>
+                      NEWS2 là thang cảnh báo sớm tình trạng người bệnh diễn biến nặng. Thang đầy đủ
+                      còn đánh giá ý thức/lú lẫn mới xuất hiện và việc sử dụng oxy bổ sung. Điểm ở
+                      đây chưa có hai dữ liệu đó, không thay thế đánh giá trực tiếp và không dùng để
+                      chẩn đoán bệnh hoặc chọn chuyên khoa.
+                    </p>
+                    <a
+                      href="https://www.rcp.ac.uk/resources/national-early-warning-score-news-2/"
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Tài liệu NEWS2 của Royal College of Physicians
+                    </a>
+                  </details>
                   <Form.Item name="isRedFlag" valuePropName="checked">
                     <Checkbox>Dấu hiệu F.A.S.T (Đột quỵ não cấp)</Checkbox>
                   </Form.Item>
@@ -688,6 +802,9 @@ function NursePanelContent({
                     </small>
                   </div>
                 </div>
+                <Form.Item name="patientNote" label="Thông tin bổ sung đã đối chiếu">
+                  <Input.TextArea rows={2} maxLength={2000} />
+                </Form.Item>
                 <Form.Item name="symptomOnset" label="Thời điểm khởi phát">
                   <Input maxLength={100} placeholder="Ví dụ: sáng nay, lúc 7 giờ" />
                 </Form.Item>
@@ -704,7 +821,23 @@ function NursePanelContent({
                 <Form.Item name="symptomDuration" label="Thời gian triệu chứng">
                   <Input />
                 </Form.Item>
-                <Form.Item name="allergies" label="Dị ứng">
+                <Form.Item
+                  name="isPregnant"
+                  label="Thai kỳ đã đối chiếu"
+                  extra="Chỉ chọn Có khi hồ sơ giới tính Nữ đã được xác minh."
+                >
+                  <Radio.Group
+                    options={[
+                      { value: true, label: "Có mang thai" },
+                      { value: false, label: "Không mang thai" },
+                    ]}
+                  />
+                </Form.Item>
+                <Form.Item
+                  name="allergies"
+                  label="Dị ứng đã đối chiếu"
+                  extra="Đối chiếu với người bệnh; danh sách trống sau xác minh nghĩa là chưa biết dị ứng nào."
+                >
                   <Select mode="tags" />
                 </Form.Item>
                 <Form.Item name="notes" label="Ghi chú">
@@ -740,10 +873,6 @@ function NursePanelContent({
               </div>
               <div className={nurseStyles.safety}>
                 <h2>An toàn phân luồng</h2>
-                <p>
-                  Đối chiếu trực tiếp với người bệnh. Xem cảnh báo NEWS2 và dấu hiệu F.A.S.T trước
-                  khi lưu. Hệ thống quyết định luồng cấp cứu từ dữ liệu đã xác nhận.
-                </p>
               </div>
             </aside>
           </div>
@@ -752,44 +881,88 @@ function NursePanelContent({
       <Modal
         className={nurseStyles.confirmModal}
         width={672}
+        centered
         title="Xác nhận phân phòng khám"
 
         open={!!assigning}
-        closable={!submitting}
-        keyboard={!submitting}
-        mask={{ closable: !submitting }}
+        closable={!submitting && !reviewLoading}
+        keyboard={!submitting && !reviewLoading}
+        mask={{ closable: !submitting && !reviewLoading }}
         okText="Xác nhận phân phòng"
-        cancelText="Hủy"
+        cancelText="Quay lại"
         confirmLoading={submitting}
-        okButtonProps={{
-          disabled:
-            !departmentCode ||
-            !departments.data?.some(
-              (item) => item.code === departmentCode && item.roomType === "CONSULTATION"
-            ) ||
-            !assigning?.intakeCompleted ||
-            submitting ||
-            (departmentCode !== suggestedDepartmentCode && !overrideReason.trim()),
-        }}
+        footer={(buttons) => (
+          <>
+            {actionError ? (
+              <div ref={assignmentErrorRef} tabIndex={-1} className={nurseStyles.assignmentError}>
+                <Alert
+                  role="alert"
+                  type="error"
+                  showIcon
+                  title="Chưa phân phòng được"
+                  description={actionError}
+                />
+              </div>
+            ) : (
+              <p className={nurseStyles.assignmentHint} role="status">
+                {assignmentBlocked || "Số khám được cấp sau khi xác nhận thành công."}
+              </p>
+            )}
+            {actionError && reviewNeedsReload && (
+              <p className={nurseStyles.assignmentHint}>
+                Giữ nguyên lựa chọn. Tải lại đề xuất trước khi thử lại.
+              </p>
+            )}
+            {actionError && (
+              <Button
+                type="link"
+                disabled={submitting}
+                loading={reviewLoading}
+                onClick={() => void reloadAssignment()}
+              >
+                Tải lại đề xuất
+              </Button>
+            )}
+            <div className={nurseStyles.assignmentFooterActions}>{buttons}</div>
+          </>
+        )}
+        okButtonProps={{ disabled: !!assignmentBlocked }}
         onOk={async () => {
-          if (
-            !assigning?.intakeCompleted ||
-            !departmentCode ||
-            !departments.data?.some(
-              (item) => item.code === departmentCode && item.roomType === "CONSULTATION"
-            ) ||
-            submitting
-          )
+          if (assignmentBlocked || !assigning || !departmentCode || !recommendation?.keywordReview)
             return;
+          const fingerprint = JSON.stringify([
+            assigning.visitId,
+            departmentCode,
+            overrideReason.trim(),
+            recommendation.keywordReview.token,
+          ]);
+          if (assignmentKey.current?.fingerprint !== fingerprint)
+            assignmentKey.current = { fingerprint, key: crypto.randomUUID() };
+          const keywordReview = recommendation.keywordReview;
           const saved = await act(
             () =>
               clinicalActions.assign(
                 assigning.visitId,
                 departmentCode,
-                overrideReason.trim() || undefined
+                overrideReason.trim() || undefined,
+                {
+                  keywordReviewConfirmed:
+                    !keywordReview.required || confirmedKeywordToken === keywordReview.token,
+                  keywordReviewToken: keywordReview.token,
+                },
+                assignmentKey.current!.key
               ),
-            "Đã phân phòng và cấp số khám."
+            (result) => {
+              const response = result as { departmentCode?: string; clinicTicketNumber?: string };
+              return response.clinicTicketNumber
+                ? `Đã phân ${response.departmentCode || departmentCode} · Số khám ${response.clinicTicketNumber}`
+                : "Đã phân phòng và cấp số khám.";
+            }
           );
+          if (!saved) {
+            setConfirmedKeywordToken("");
+            setReviewNeedsReload(true);
+          }
           if (saved) {
             setCompleted(assigning);
             const room = departments.data?.find((item) => item.code === departmentCode);
@@ -797,70 +970,54 @@ function NursePanelContent({
             setAssigning(undefined);
           }
         }}
-        onCancel={() => !submitting && setAssigning(undefined)}
+        onCancel={() => {
+          if (submitting || reviewLoading) return;
+          const close = () => {
+            assignmentRequest.current++;
+            setAssigning(undefined);
+            setConfirmedKeywordToken("");
+            setAssignmentDirty(false);
+          };
+          if (assignmentDirty)
+            sampleModal.confirm({
+              title: "Bỏ lựa chọn phân phòng?",
+              content: "Phòng và lý do đang nhập chưa được lưu.",
+              okText: "Bỏ lựa chọn",
+              cancelText: "Tiếp tục chỉnh",
+              onOk: close,
+            });
+          else close();
+        }}
       >
-        {actionError && (
-          <Alert type="error" showIcon title="Chưa phân phòng được" description={actionError} />
-        )}
         {assigning && (
-          <div className={nurseStyles.confirmSummary}>
-            <PatientIdentity visit={assigning} />
-            <VitalSummary values={assigning.vital ?? intakes[assigning.visitId]} />
+          <div className={nurseStyles.assignmentIdentity}>
+            <strong>{assigning.patient.name}</strong>
+            <span>Số tiếp nhận {assigning.hallTicketNumber}</span>
+            <details>
+              <summary>Xem sinh hiệu đã lưu</summary>
+              <VitalSummary values={assigning.vital ?? intakes[assigning.visitId]} />
+            </details>
           </div>
         )}
-        <p>
-          Bệnh nhân nhận số khám riêng của phòng đã chọn. Chỉ chuyển hàng đợi sau khi xác nhận thành
-          công.
-        </p>
-        <Alert
-          showIcon
-          type={recommendation?.status === "RECOMMENDED" ? "success" : "info"}
-          title={
-            recommendation?.recommendedDepartment
-              ? "Gợi ý phòng: " +
-                recommendation.recommendedDepartment.code +
-                " · " +
-                recommendation.recommendedDepartment.name
-              : "Chưa đủ căn cứ gợi ý"
-          }
-          description={
-            <>
-              <p>
-                {recommendation?.evidence
-                  .map(
-                    (item) => vietnameseSymptomName(item.symptomName) + " → " + item.departmentCode
-                  )
-                  .join("; ") || "Chọn thủ công kèm lý do nếu đã đối chiếu trực tiếp."}
-              </p>
-              <p>
-                Gợi ý dựa trên triệu chứng đã lưu. Hệ thống kiểm tra lại lịch và suất tiếp nhận khi
-                xác nhận.
-              </p>
-            </>
-          }
-        />
-        <Form layout="vertical">
-          <Form.Item
-            label="Lý do chọn khác gợi ý / chọn thủ công"
-            required={departmentCode !== suggestedDepartmentCode}
-          >
-            <Input.TextArea
-              disabled={submitting}
-              value={overrideReason}
-              maxLength={2000}
-              rows={2}
-              onChange={(event) => setOverrideReason(event.target.value)}
-            />
-          </Form.Item>
-        </Form>
-        {departments.error && (
-          <Alert
-            type="error"
-            title="Không tải được danh sách phòng khám"
-            description={departments.error}
-          />
-        )}
+        <div className={nurseStyles.assignmentSuggestion}>
+          <strong>
+            {recommendation?.recommendedDepartment
+              ? `Gợi ý: ${recommendation.recommendedDepartment.code} · ${recommendation.recommendedDepartment.name}`
+              : recommendation?.keywordReview?.candidates.length
+                ? `Ứng viên từ bản khai: ${recommendation.keywordReview.candidates.map((item) => item.code + " · " + item.name).join("; ")}`
+                : "Chưa có gợi ý phòng phù hợp"}
+          </strong>
+          <p>
+            {recommendation?.recommendedDepartment
+              ? "Đối chiếu với người bệnh trước khi bàn giao."
+              : "Chọn phòng sau đối chiếu và ghi lý do; hệ thống không tự phân phòng."}
+          </p>
+        </div>
+        <label className={nurseStyles.assignmentLabel} htmlFor="assignment-department">
+          Phòng tiếp nhận <span aria-hidden="true">*</span>
+        </label>
         <Select
+          id="assignment-department"
           style={{ width: "100%" }}
           aria-label="Phòng khám chuyên khoa"
           loading={departments.loading}
@@ -868,10 +1025,79 @@ function NursePanelContent({
           value={departmentCode}
           placeholder="Chọn phòng khám"
           options={(departments.data || [])
-            .filter((item) => item.roomType === "CONSULTATION")
+            .filter((item) => item.roomType === "CONSULTATION" && item.isActive !== false)
             .map((item) => ({ value: item.code, label: `${item.code} · ${item.name}` }))}
-          onChange={setDepartmentCode}
+          onChange={(code) => {
+            setAssignmentDirty(true);
+            setDepartmentCode(code);
+            setConfirmedKeywordToken("");
+          }}
         />
+        {(departmentCode !== suggestedDepartmentCode || !!overrideReason) && (
+          <Form layout="vertical">
+            <Form.Item
+              label="Lý do chọn khác gợi ý / chọn thủ công"
+              required={departmentCode !== suggestedDepartmentCode}
+            >
+              <Input.TextArea
+                disabled={submitting}
+                value={overrideReason}
+                maxLength={2000}
+                rows={2}
+                onChange={(event) => {
+                  setAssignmentDirty(true);
+                  setOverrideReason(event.target.value);
+                }}
+              />
+            </Form.Item>
+          </Form>
+        )}
+
+        {departments.error && (
+          <Alert
+            type="error"
+            showIcon
+            title="Không tải được danh sách phòng khám"
+            description="Vui lòng tải lại thông tin trước khi chọn phòng."
+          />
+        )}
+        {recommendation?.keywordReview && (
+          <KeywordReviewPanel
+            review={recommendation.keywordReview}
+            disabled={submitting || reviewLoading || reviewNeedsReload}
+            confirmed={confirmedKeywordToken === recommendation.keywordReview.token}
+            onConfirm={(checked) =>
+              setConfirmedKeywordToken(checked ? recommendation.keywordReview!.token : "")
+            }
+          />
+        )}
+        {!actionError && (
+          <Button
+            type="link"
+            disabled={submitting}
+            loading={reviewLoading}
+            onClick={() => void reloadAssignment()}
+          >
+            Tải lại đề xuất
+          </Button>
+        )}
+
+        {reviewNeedsReload && !actionError && (
+          <Alert
+            type="warning"
+            showIcon
+            title="Cần tải lại đề xuất trước khi thử phân phòng lại"
+            description="Thông tin có thể đã thay đổi. Phòng và lý do bạn nhập được giữ lại."
+          />
+        )}
+        {!recommendation?.keywordReview && !reviewLoading && (
+          <Alert
+            type="warning"
+            showIcon
+            title="Chưa có bản đề xuất để xác minh"
+            description="Tải lại đề xuất. Nếu chưa tải được, giữ phiếu và thử lại khi kết nối ổn định."
+          />
+        )}
       </Modal>
       <Modal
         title={reissuing?.clinicTicketNumber ? "Cấp lại số khám?" : "Cấp lại số tiếp nhận?"}

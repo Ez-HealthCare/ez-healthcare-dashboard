@@ -32,3 +32,12 @@
 - [R1: luồng khám thường và bàn giao](analysis/ACTOR_R1_REVIEW_2026-11-27.md) — lỗi đã sửa, hồi quy API/UI và các nhánh còn cần kiểm.
 
 - [Đồng bộ UI Doctor theo Nurse/Reception](design/DOCTOR_UI_ALIGNMENT_2026-11-27.md) — bố cục, typography, popup và kiểm chứng desktop/tablet/mobile.
+
+- [Sửa luồng lõi ưu tiên 1 ngày 03/12](technical/PRIORITY1_CORE_FIXES_2026-12-03.md) — phân ca, ETA giới hạn ca, phản hồi tải cũ và danh mục xét nghiệm; bằng chứng test và phần quota còn mở.
+
+- [Mapping pilot 4 bệnh/3 chuyên khoa và đánh giá ETA](product/pilot-mapping-v1.md) — phiên bản v1, nguồn, giới hạn và kết quả Neon ngày 03/12.
+- [Chạy lại khám có CLS](testing/PILOT_CLS_RETEST.md) — điều kiện lịch/phòng, mã khai và phiếu ghi nhận.
+- [Điều dưỡng xác minh keyword trước phân phòng](product/nurse-keyword-review.md) — hành vi, hợp đồng snapshot và kịch bản test.
+- [Patient: form triệu chứng và hướng dẫn theo bước](design/PATIENT_DECLARATION_UX_2026-12-03.md) — popup lưu, grid responsive và phân tích BF-04/BF-14.
+- [Landing công khai và kiểm chứng](design/LANDING_QA_2026-12-03.md) — 5 section, route xác thực, responsive và bằng chứng motion.
+- [Nâng cấp landing theo Taste](design/LANDING_TASTE_UPGRADE_2026-12-03.md) — mục tiêu CTA, sửa hero/map, responsive, kiểm tra bàn phím/motion và audit còn mở.

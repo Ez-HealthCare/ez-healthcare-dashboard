@@ -147,18 +147,26 @@ export function patientJourneyFocus(
   const fresh =
     dossier?.visitId === visit.visitId && dossier.status === visit.status ? dossier : undefined;
   const final = isFinalVisit(visit.status);
-  const assigned =
-    fresh?.currentDepartment?.code === visit.room?.code
+  const beforeClinic = ["HALL_WAITING", "RECEPTION_VERIFIED", "TRIAGE_PENDING"].includes(
+    visit.status
+  );
+  const assigned = beforeClinic
+    ? undefined
+    : fresh?.currentDepartment?.code === visit.room?.code
       ? fresh?.currentDepartment
       : visit.room || undefined;
   const base: JourneyFocus = {
     ...patientGuidance(visit),
     destination: assigned,
-    destinationLabel: final
-      ? "Phòng khám được ghi nhận"
-      : visit.status === "PARACLINICAL_PENDING"
-        ? "Phòng khám phụ trách"
-        : "Phòng khám được phân",
+    destinationLabel: beforeClinic
+      ? visit.status === "HALL_WAITING"
+        ? "Khu vực tiếp nhận"
+        : "Khu sàng lọc"
+      : final
+        ? "Phòng khám được ghi nhận"
+        : visit.status === "PARACLINICAL_PENDING"
+          ? "Phòng khám phụ trách"
+          : "Phòng khám được phân",
   };
   if (final || visit.ticketStatus === "EXPIRED" || !fresh) return base;
   const steps = [...(fresh.steps || [])].sort((a, b) => a.sequenceOrder - b.sequenceOrder);
@@ -298,4 +306,84 @@ export function patientJourneyStepState(
       return { label: "Đang tái khám", tone: "current" };
   }
   return patientStepState(step.status);
+}
+
+/** Read-only instructions. Opening these never changes arrival, queue, or visit status. */
+export function patientDirections(visit: CurrentVisit, focus: JourneyFocus) {
+  const contact = "Nếu chưa rõ vị trí, hãy nhờ quầy tiếp nhận hoặc nhân viên hướng dẫn hỗ trợ.";
+  if (visit.status === "EMERGENCY_DISPATCHED")
+    return {
+      buttonLabel: "Xem hướng dẫn hỗ trợ",
+      heading: "Hướng dẫn khi đã chuyển cấp cứu",
+      instructions: [
+        "Làm theo hướng dẫn trực tiếp của nhân viên y tế đang hỗ trợ bạn.",
+        "Không tiếp tục các bước chờ khám thông thường hoặc tự chuyển phòng theo bản hướng dẫn cũ.",
+      ],
+    };
+  if (visit.ticketStatus === "EXPIRED")
+    return {
+      buttonLabel: "Xem cách liên hệ hỗ trợ",
+      heading: "Hỗ trợ khi vé hết hiệu lực",
+      instructions: [
+        `Cung cấp số ${visit.clinicTicketNumber || visit.hallTicketNumber} để nhân viên kiểm tra lịch sử lượt.`,
+        "Việc xem hướng dẫn không cấp lại vé. Liên hệ Lễ tân để được xử lý.",
+      ],
+    };
+  if (visit.status === "HALL_WAITING")
+    return {
+      buttonLabel: "Xem hướng dẫn tiếp nhận",
+      heading: "Hướng dẫn tại khu tiếp nhận",
+      instructions:
+        visit.ticketStatus === "PAUSED"
+          ? [
+              `Liên hệ Lễ tân và cung cấp số ${visit.hallTicketNumber} để được kiểm tra và hướng dẫn gọi lại.`,
+              "Không cần lấy thêm số khi chưa được nhân viên hướng dẫn.",
+            ]
+          : [
+              `Theo dõi số tiếp nhận ${visit.hallTicketNumber}; ${visit.ticketStatus === "CALLED" ? "bạn đã được gọi, vui lòng đến quầy theo hướng dẫn." : "đến quầy khi số được gọi."}`,
+              "Chuẩn bị CCCD và thẻ BHYT nếu có để đối chiếu.",
+              "Bạn có thể lưu nháp phần Khai triệu chứng bên dưới; Điều dưỡng sẽ hỗ trợ bổ sung nếu chưa hoàn tất.",
+            ],
+    };
+  if (["RECEPTION_VERIFIED", "TRIAGE_PENDING"].includes(visit.status))
+    return {
+      buttonLabel: "Xem hướng dẫn sàng lọc",
+      heading: "Hướng dẫn trước khi sàng lọc",
+      instructions: [
+        "Đến khu sàng lọc theo chỉ dẫn của nhân viên y tế.",
+        "Khi đã đến nơi, dùng nút xác nhận có mặt nếu hệ thống đang hiển thị nút đó.",
+        "Trao đổi với Điều dưỡng về triệu chứng và thông tin cần bổ sung; chưa tự đến phòng bác sĩ khi chưa được phân phòng.",
+        contact,
+      ],
+    };
+  const diagnostic = visit.status === "PARACLINICAL_PENDING";
+  const location = diagnostic && !focus.stepId ? undefined : focus.destination;
+  return {
+    buttonLabel: diagnostic
+      ? "Xem hướng dẫn xét nghiệm"
+      : location
+        ? "Xem hướng dẫn đến phòng"
+        : "Xem hướng dẫn hiện tại",
+    heading: diagnostic
+      ? "Hướng dẫn thực hiện chỉ định"
+      : visit.status === "RE_EXAM_CALLING"
+        ? "Hướng dẫn quay lại phòng khám"
+        : "Hướng dẫn tại phòng khám",
+    location,
+    instructions: [
+      location
+        ? `Đến ${location.code} · ${location.name}${location.floor != null ? ", tầng " + location.floor : ""} theo biển chỉ dẫn tại viện.`
+        : "Chưa xác định một phòng cần đến tiếp theo. Theo dõi các bước và hướng dẫn của nhân viên y tế.",
+      diagnostic
+        ? "Chỉ thực hiện bước đã đủ điều kiện; không tự đổi thứ tự hoặc quay lại bác sĩ khi chưa có thông báo."
+        : visit.status === "IN_EXAMINATION"
+          ? "Làm theo hướng dẫn trực tiếp của bác sĩ; nội dung tại đây không tạo chỉ định mới."
+          : visit.status === "TEMPORARILY_ABSENT"
+            ? "Khi quay lại, dùng nút báo có mặt và chờ xác nhận xếp lại lượt."
+            : visit.status === "CLINIC_CALLED"
+              ? "Bạn đã được gọi; đến phòng và làm theo hướng dẫn của nhân viên."
+              : "Theo dõi số khám, chờ bác sĩ gọi; dùng nút xác nhận đã đến nếu được hiển thị.",
+      contact,
+    ],
+  };
 }

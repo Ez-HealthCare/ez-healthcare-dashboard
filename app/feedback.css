@@ -1,0 +1,61 @@
+/* Floating feedback is shared by every workspace, including portals outside data-workspace. */
+:root {
+  --feedback-top: calc(env(safe-area-inset-top, 0px) + clamp(48px, 12dvh, 144px));
+  --feedback-content-max: 560px;
+  --feedback-title-size: 17.5px;
+  --feedback-body-size: 16.25px;
+}
+
+/* Ant Design 6 positions its floating list through this inline custom property. */
+.ant-message,
+.ant-notification {
+  --notification-top: var(--feedback-top) !important;
+  font-family: var(--font-body);
+}
+.ant-message .ant-message-notice {
+  max-width: min(680px, calc(100vw - 32px));
+  padding: 12px 20px;
+  font-size: var(--feedback-title-size);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.ant-message .ant-message-notice-wrapper {
+  gap: 12px;
+}
+.ant-message .ant-message-notice-title {
+  font-size: inherit;
+  line-height: 1.5;
+  min-width: 0;
+}
+.ant-message .ant-message-notice-icon {
+  font-size: 20px;
+}
+.ant-notification .ant-notification-notice {
+  width: 480px;
+  max-width: calc(100vw - 48px);
+  padding: 20px 24px;
+  font-size: var(--feedback-body-size);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.ant-notification .ant-notification-notice-title {
+  font-size: var(--feedback-title-size);
+  line-height: 1.5;
+}
+@media (max-width: 480px) {
+  :root {
+    --feedback-title-size: 16.5px;
+    --feedback-body-size: 15.5px;
+  }
+  .ant-message .ant-message-notice {
+    padding: 12px 16px;
+  }
+  .ant-notification .ant-notification-notice {
+    padding: 16px 20px;
+  }
+}
+
+.ant-notification .ant-notification-notice-description {
+  font-size: var(--feedback-body-size);
+  line-height: 1.5;
+}

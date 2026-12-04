@@ -29,7 +29,7 @@ export function PatientStartVisit({
   const complete = !!(
     p?.name &&
     p.dateOfBirth &&
-    p.gender &&
+    ["MALE", "FEMALE"].includes(p.gender || "") &&
     p.nationalId &&
     p.phone &&
     p.allergies != null

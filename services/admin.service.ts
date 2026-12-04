@@ -73,6 +73,7 @@ export interface AdminScheduleItem {
   shiftDate: string;
   shiftType: string;
   maxQuota: number;
+  slotDurationMin: number;
   createdAt: string;
 }
 
@@ -175,7 +176,9 @@ export interface TriageRuleItem {
 
 export interface ReceptionShiftItem {
   id: string;
-  businessDate: string;
+  shiftDate: string;
+  shiftStartsAt: string;
+  shiftEndsAt: string;
   shiftType: string;
   deskCode: string;
   receptionistId: string;
@@ -296,6 +299,7 @@ export const adminService = {
     shiftDate: string;
     shiftType: string;
     maxQuota?: number;
+    slotDurationMin?: number;
   }) => http.post<AdminScheduleItem>(path("admin/schedules"), payload).then((r) => r.data),
 
   deleteSchedule: (id: string) =>
@@ -305,13 +309,13 @@ export const adminService = {
   // RECEPTION DESK SHIFTS
   // ---------------------------------------------------------
 
-  getReceptionShifts: (businessDate?: string) =>
+  getReceptionShifts: (shiftDate?: string) =>
     http
-      .get<ReceptionShiftItem[]>(path("admin/reception-shifts"), { params: { businessDate } })
+      .get<ReceptionShiftItem[]>(path("admin/reception-shifts"), { params: { shiftDate } })
       .then((r) => r.data),
 
   createReceptionShift: (payload: {
-    businessDate: string;
+    shiftDate: string;
     shiftType: string;
     deskCode: string;
     receptionistId: string;
@@ -329,8 +333,10 @@ export const adminService = {
 
   getConfigs: () => http.get<SystemConfigItem[]>(path("admin/configs")).then((r) => r.data),
 
-  updateConfig: (key: string, payload: { configValue: string; description?: string }) =>
-    http.put<SystemConfigItem>(path(`admin/configs/${key}`), payload).then((r) => r.data),
+  updateConfig: (
+    key: string,
+    payload: { configValue: string; description?: string; expectedVersion: number }
+  ) => http.put<SystemConfigItem>(path(`admin/configs/${key}`), payload).then((r) => r.data),
 
   getTriageRules: () => http.get<TriageRuleItem[]>(path("admin/triage-rules")).then((r) => r.data),
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { ROOM_TYPE_OPTIONS, roomTypeLabel } from "@/lib/constants/room-types";
-import { adminErrorText } from "@/lib/admin-error";
+import { adminErrorText, isAdminConflict } from "@/lib/admin-error";
 import { vietnameseSymptomName } from "@/lib/symptom-labels";
 import { useState } from "react";
 import { useAdminMutation, useAdminSessionState } from "@/hooks/use-admin-interaction";
@@ -116,12 +116,13 @@ interface ScheduleFormValues {
   shiftDate: Dayjs;
   shiftType: string;
   maxQuota?: number;
+  slotDurationMin?: number;
 }
 
 interface ReceptionShiftFormValues {
   receptionistId: string;
   deskCode: string;
-  businessDate: Dayjs;
+  shiftDate: Dayjs;
   shiftType: string;
 }
 
@@ -643,8 +644,8 @@ function AdminUsersSection() {
 
           <Form.Item name="gender" label="Giới tính">
             <Radio.Group>
-              <Radio value="Nam">Nam</Radio>
-              <Radio value="Nữ">Nữ</Radio>
+              <Radio value="MALE">Nam</Radio>
+              <Radio value="FEMALE">Nữ</Radio>
             </Radio.Group>
           </Form.Item>
 
@@ -746,14 +747,14 @@ function AdminUsersSection() {
               {
                 required: true,
                 type: "enum",
-                enum: ["Nam", "Nữ"],
+                enum: ["MALE", "FEMALE"],
                 message: "Vui lòng chọn Nam hoặc Nữ.",
               },
             ]}
           >
             <Radio.Group>
-              <Radio value="Nam">Nam</Radio>
-              <Radio value="Nữ">Nữ</Radio>
+              <Radio value="MALE">Nam</Radio>
+              <Radio value="FEMALE">Nữ</Radio>
             </Radio.Group>
           </Form.Item>
 
@@ -1092,7 +1093,7 @@ function AdminDepartmentsSection() {
       dataIndex: "floor",
       key: "floor",
       width: 80,
-      render: (floor: number) => `Tầng ${floor}`,
+      render: (floor: number) => (floor === 0 ? "Tầng 0 (trệt)" : `Tầng ${floor}`),
     },
     {
       title: "Thời gian phục vụ TB",
@@ -1102,7 +1103,7 @@ function AdminDepartmentsSection() {
       render: (min: number) => `${min} phút`,
     },
     {
-      title: "Định mức tối đa / ca",
+      title: "Định mức mặc định / ca",
       dataIndex: "maxQuotaPerSlot",
       key: "maxQuotaPerSlot",
       width: 140,
@@ -1320,7 +1321,7 @@ function AdminDepartmentsSection() {
                     ? "LABORATORY"
                     : editingDept.roomType,
                 }
-              : { floor: 1, avgServiceTimeMin: 15, maxQuotaPerSlot: 40 }
+              : { floor: 0, avgServiceTimeMin: 15, maxQuotaPerSlot: 40 }
           }
           layout="vertical"
           onFinish={(vals) => void handleSaveDepartment(vals)}
@@ -1329,18 +1330,32 @@ function AdminDepartmentsSection() {
             <Form.Item
               name="code"
               label="Mã phòng (duy nhất)"
-              rules={[{ required: true, message: "Vui lòng nhập mã phòng (vd: P.109)" }]}
+              rules={[
+                {
+                  required: true,
+                  whitespace: true,
+                  max: 50,
+                  message: "Nhập mã phòng hợp lệ, tối đa 50 ký tự.",
+                },
+              ]}
             >
-              <Input placeholder="P.109" />
+              <Input placeholder="P.109" maxLength={50} />
             </Form.Item>
           )}
 
           <Form.Item
             name="name"
             label="Tên phòng khám / cận lâm sàng"
-            rules={[{ required: true, message: "Vui lòng nhập tên phòng" }]}
+            rules={[
+              {
+                required: true,
+                whitespace: true,
+                max: 255,
+                message: "Nhập tên phòng, tối đa 255 ký tự.",
+              },
+            ]}
           >
-            <Input placeholder="Phòng Khám Da Liễu" />
+            <Input placeholder="Phòng khám Da liễu" maxLength={255} />
           </Form.Item>
 
           <Form.Item
@@ -1351,7 +1366,20 @@ function AdminDepartmentsSection() {
             <Select options={ROOM_TYPE_OPTIONS} />
           </Form.Item>
 
-          <Form.Item name="floor" label="Tầng">
+          <Form.Item
+            name="floor"
+            label="Tầng"
+            extra="Tầng trệt là tầng 0."
+            rules={[
+              {
+                required: true,
+                type: "integer",
+                min: 0,
+                max: 20,
+                message: "Nhập số tầng từ 0 đến 20.",
+              },
+            ]}
+          >
             <InputNumber min={0} max={20} style={{ width: "100%" }} />
           </Form.Item>
 
@@ -1359,7 +1387,7 @@ function AdminDepartmentsSection() {
             <InputNumber min={1} max={120} style={{ width: "100%" }} />
           </Form.Item>
 
-          <Form.Item name="maxQuotaPerSlot" label="Định mức tiếp nhận tối đa / ca">
+          <Form.Item name="maxQuotaPerSlot" label="Định mức mặc định / ca">
             <InputNumber min={1} max={200} style={{ width: "100%" }} />
           </Form.Item>
 
@@ -1517,7 +1545,8 @@ function AdminSchedulesSection() {
         departmentCode: values.departmentCode,
         shiftDate: values.shiftDate.format("YYYY-MM-DD"),
         shiftType: values.shiftType,
-        maxQuota: values.maxQuota,
+        maxQuota: values.maxQuota ?? undefined,
+        slotDurationMin: values.slotDurationMin ?? undefined,
       });
       message.success("Phân công ca trực cho bác sĩ thành công!");
       setDoctorModalOpen(false);
@@ -1543,7 +1572,7 @@ function AdminSchedulesSection() {
       await adminActions.createReceptionShift({
         receptionistId: values.receptionistId,
         deskCode: values.deskCode,
-        businessDate: values.businessDate.format("YYYY-MM-DD"),
+        shiftDate: values.shiftDate.format("YYYY-MM-DD"),
         shiftType: values.shiftType,
       });
       message.success("Phân công quầy tiếp đón thành công!");
@@ -1585,13 +1614,15 @@ function AdminSchedulesSection() {
             <>
               <strong>{record.doctor?.name ?? record.doctorName ?? "Bác sĩ"}</strong>
               <small>{record.doctor?.email ?? record.doctorEmail}</small>
-              <span>Định mức: {record.maxQuota} lượt</span>
+              <span>
+                Định mức: {record.maxQuota} lượt · {record.slotDurationMin} phút/lượt
+              </span>
               {isPastAdminShift(record.shiftDate, record.shiftType) ? (
                 <small>Ca đã kết thúc — không thể hủy phân công.</small>
               ) : (
                 <Popconfirm
                   title="Hủy ca trực này?"
-                  description="Bác sĩ sẽ không còn phụ trách phòng khám trong ca này."
+                  description="Chỉ hủy khi ca chưa kết thúc và chưa tiếp nhận bệnh nhân. Bác sĩ sẽ không còn phụ trách phòng trong ca này."
                   onConfirm={() => handleDeleteDoctorSchedule(record.id)}
                   okText="Đồng ý"
                   cancelText="Hủy"
@@ -1606,7 +1637,7 @@ function AdminSchedulesSection() {
         }))
       : (receptionShiftsState.data ?? []).map((record) => ({
           id: record.id,
-          date: record.businessDate.slice(0, 10),
+          date: record.shiftDate.slice(0, 10),
           summary: record.receptionist?.name || "Lễ tân",
           type: record.shiftType,
           station: record.deskCode,
@@ -1619,12 +1650,12 @@ function AdminSchedulesSection() {
                 status={record.acceptingCalls ? "success" : "default"}
                 text={record.acceptingCalls ? "Đang tiếp nhận số" : "Tạm ngưng"}
               />
-              {isPastAdminShift(record.businessDate, record.shiftType) ? (
+              {isPastAdminShift(record.shiftDate, record.shiftType) ? (
                 <small>Ca đã kết thúc — không thể hủy phân công.</small>
               ) : (
                 <Popconfirm
                   title="Hủy phân ca quầy này?"
-                  description="Lễ tân sẽ không còn phụ trách quầy tiếp đón trong ca này."
+                  description="Chỉ hủy ca chưa kết thúc và chưa gọi/xử lý bệnh nhân. Ca đã phát sinh tiếp nhận cần giữ lịch sử; có thể tạm dừng nhận gọi mới."
                   onConfirm={() => handleDeleteReceptionShift(record.id)}
                   okText="Đồng ý"
                   cancelText="Hủy"
@@ -1712,7 +1743,6 @@ function AdminSchedulesSection() {
         <Form
           className={styles.formGrid}
           form={doctorForm}
-          initialValues={{ maxQuota: 40 }}
           layout="vertical"
           onFinish={(vals) => void handleCreateDoctorSchedule(vals)}
         >
@@ -1765,8 +1795,20 @@ function AdminSchedulesSection() {
             />
           </Form.Item>
 
-          <Form.Item name="maxQuota" label="Định mức tối đa (lượt khám)">
+          <Form.Item
+            name="maxQuota"
+            label="Định mức tiếp nhận / ca"
+            extra="Để trống: sử dụng định mức mặc định của phòng. Lịch đã tạo giữ nguyên định mức khi phòng thay đổi."
+          >
             <InputNumber min={1} max={100} style={{ width: "100%" }} />
+          </Form.Item>
+
+          <Form.Item
+            name="slotDurationMin"
+            label="Thời lượng phục vụ (phút/lượt)"
+            extra="Để trống: lấy thời gian phục vụ trung bình của phòng. Lịch đã tạo giữ cấu hình riêng của ca."
+          >
+            <InputNumber min={1} precision={0} style={{ width: "100%" }} />
           </Form.Item>
 
           <div className={styles.formActions}>
@@ -1819,17 +1861,18 @@ function AdminSchedulesSection() {
             rules={[{ required: true, message: "Vui lòng chọn mã quầy" }]}
           >
             <Select
-              options={[
-                { label: "Quầy 01 (Cửa tiếp nhận chính)", value: "01" },
-                { label: "Quầy 02 (Tiếp nhận tiêu chuẩn)", value: "02" },
-                { label: "Quầy 03 (Ưu tiên người già & thai sản)", value: "03" },
-                { label: "Quầy 04 (Xác nhận đặt hẹn online)", value: "04" },
-              ]}
+              showSearch
+              optionFilterProp="label"
+              placeholder="Chọn quầy 01–99"
+              options={Array.from({ length: 99 }, (_, index) => {
+                const code = String(index + 1).padStart(2, "0");
+                return { label: `Quầy ${code}`, value: code };
+              })}
             />
           </Form.Item>
 
           <Form.Item
-            name="businessDate"
+            name="shiftDate"
             label="Ngày trực"
             rules={[{ required: true, message: "Vui lòng chọn ngày trực" }]}
           >
@@ -1876,6 +1919,8 @@ function AdminSettingsSection() {
   const triageRulesState = useAdminData(adminActions.getTriageRules, 60_000);
   const departmentsState = useAdminData(adminActions.getDepartments, 60_000);
 
+  const [configConflict, setConfigConflict] = useState(false);
+
   // Config editing state
   const [editingConfig, setEditingConfig] = useState<SystemConfigItem | null>(null);
 
@@ -1887,15 +1932,34 @@ function AdminSettingsSection() {
     async (values: { configValue: string; description?: string }) => {
       if (!editingConfig) return;
       try {
-        await adminActions.updateConfig(editingConfig.configKey, values);
+        await adminActions.updateConfig(editingConfig.configKey, {
+          ...values,
+          expectedVersion: editingConfig.version,
+        });
         message.success("Cập nhật tham số cấu hình thành công!");
+        setConfigConflict(false);
         setEditingConfig(null);
         void configsState.refresh();
       } catch (err: unknown) {
+        if (isAdminConflict(err)) setConfigConflict(true);
         message.error(adminErrorMessage(err));
       }
     }
   );
+
+  const reloadEditingConfig = guard(async () => {
+    if (!editingConfig) return;
+    try {
+      const records = await adminActions.getConfigs();
+      const current = records.find((record) => record.id === editingConfig.id);
+      if (!current) throw new Error("Không còn tìm thấy cấu hình. Vui lòng tải lại danh sách.");
+      setEditingConfig(current);
+      setConfigConflict(false);
+      void configsState.refresh();
+    } catch (error: unknown) {
+      message.error(adminErrorMessage(error));
+    }
+  });
 
   const handleSaveTriageRule = guard(
     async (values: {
@@ -1980,6 +2044,7 @@ function AdminSettingsSection() {
           disabled={pending}
           size="small"
           onClick={() => {
+            setConfigConflict(false);
             setEditingConfig(record);
           }}
         >
@@ -2261,8 +2326,29 @@ function AdminSettingsSection() {
         footer={null}
         destroyOnHidden
       >
+        {configConflict && (
+          <Alert
+            type="warning"
+            showIcon
+            title="Cấu hình đã có phiên bản mới"
+            description="Nội dung đang nhập vẫn được giữ. Tải bản mới sẽ thay thế nội dung này; bạn có thể sao chép trước khi tải."
+            action={
+              <Popconfirm
+                title="Thay nội dung đang nhập bằng bản mới nhất?"
+                okText="Tải bản mới"
+                cancelText="Giữ bản đang nhập"
+                disabled={pending}
+                onConfirm={() => {
+                  void reloadEditingConfig();
+                }}
+              >
+                <Button disabled={pending}>Tải bản mới</Button>
+              </Popconfirm>
+            }
+          />
+        )}
         <Form
-          key={editingConfig?.id || "config"}
+          key={editingConfig ? `${editingConfig.id}:${editingConfig.version}` : "config"}
           preserve={false}
           initialValues={
             editingConfig
@@ -2294,7 +2380,7 @@ function AdminSettingsSection() {
             <Button disabled={pending} onClick={() => setEditingConfig(null)}>
               Hủy
             </Button>
-            <Button disabled={pending} type="primary" htmlType="submit">
+            <Button disabled={pending || configConflict} type="primary" htmlType="submit">
               Lưu cấu hình
             </Button>
           </div>

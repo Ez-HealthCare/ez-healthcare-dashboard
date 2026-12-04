@@ -1,4 +1,5 @@
 "use client";
+import { visitAllergyLabel } from "@/lib/visit-health";
 
 import { VISIT_STATUS_LABELS } from "@/lib/visit-status";
 import { formatDate } from "@/lib/display-format";
@@ -23,7 +24,7 @@ import {
 import { clinicalActions, useClinicalData } from "@/hooks/use-clinical";
 import { useIdentity } from "@/hooks/use-auth-session";
 import { canWriteDoctorVisit } from "@/lib/doctor-access";
-import { AVAILABLE_ORDERS } from "@/lib/constants/doctor";
+import { availableLaboratoryOrders } from "@/lib/doctor-orders";
 import type { ClinicQueueItem } from "@/lib/types/clinical";
 import type { DoctorCompletion, VisitDossier } from "@/lib/types/doctor";
 import type { DoctorAction, DoctorView } from "./doctor-workspace";
@@ -128,7 +129,8 @@ export function DoctorWorkbench({
     onView(target);
   };
   const dossier = useClinicalData(() => clinicalActions.visitDossier(patient.visitId));
-  const departments = useClinicalData(clinicalActions.departments, 30_000);
+  const departments = useClinicalData(clinicalActions.departments, 30_000, true);
+  const availableOrders = availableLaboratoryOrders(departments.data || []);
   const user = useIdentity();
   const canWrite = canWriteDoctorVisit(user.id, patient, dossier.data);
   const otherDoctor =
@@ -144,6 +146,10 @@ export function DoctorWorkbench({
   const [orderNotes, setOrderNotes] = useState("");
   const [selectedOrders, setSelectedOrders] = useState<string[]>([]);
   const [orderSearch, setOrderSearch] = useState("");
+  const unavailableOrders = selectedOrders.filter(
+    (code) => !availableOrders.some((room) => room.code === code)
+  );
+  const catalogBlocked = departments.loading || !!departments.error || unavailableOrders.length > 0;
   const [pregnancy, setPregnancy] = useState(false);
   const [orderConfirm, setOrderConfirm] = useState(false);
   const [dag, setDag] = useState<{ sortedOrder: string[] }>();
@@ -223,7 +229,10 @@ export function DoctorWorkbench({
       {selectedOrders.length ? (
         selectedOrders.map((code) => (
           <div className={styles.selectedOrder} key={code}>
-            <span>{AVAILABLE_ORDERS.find((order) => order.code === code)?.name || code}</span>
+            <span>
+              {availableOrders.find((order) => order.code === code)?.name ||
+                `${code} — không còn khả dụng`}
+            </span>
             <Button
               type="text"
               disabled={busy || !canWrite}
@@ -243,7 +252,9 @@ export function DoctorWorkbench({
       <Button
         type="primary"
         block
-        disabled={busy || !canWrite || !selectedOrders.length || !diagnosis.trim()}
+        disabled={
+          busy || !canWrite || catalogBlocked || !selectedOrders.length || !diagnosis.trim()
+        }
         onClick={() => setOrderConfirm(true)}
       >
         Xác nhận gửi chỉ định
@@ -302,7 +313,15 @@ export function DoctorWorkbench({
         </p>
         <p>Đối chiếu hồ sơ, dị ứng và kết quả đã duyệt trước khi xác nhận y lệnh.</p>
         <p className={styles.meta}>
-          Dị ứng đã ghi nhận: {dossier.data?.patient.allergies?.join(", ") || "Chưa có thông tin"}
+          Thai kỳ theo lượt:{" "}
+          {dossier.data?.patient.isPregnant == null
+            ? "Chưa ghi nhận theo lượt khám"
+            : dossier.data.patient.isPregnant
+              ? "Có mang thai"
+              : "Không mang thai"}
+        </p>
+        <p className={styles.meta}>
+          Dị ứng theo lượt: {visitAllergyLabel(dossier.data?.patient.allergies)}
         </p>
       </section>
     </aside>
@@ -525,6 +544,32 @@ export function DoctorWorkbench({
                     </section>
                     <section className={styles.card}>
                       <h2>Danh mục dịch vụ cận lâm sàng</h2>
+                      {departments.error && (
+                        <Alert
+                          type="warning"
+                          showIcon
+                          title="Chưa cập nhật được danh mục xét nghiệm"
+                          description="Hãy tải lại danh mục trước khi gửi chỉ định. Nội dung đang nhập được giữ nguyên."
+                          action={
+                            <Button onClick={() => void departments.refresh()}>Thử lại</Button>
+                          }
+                        />
+                      )}
+                      {departments.loading && <Skeleton active paragraph={{ rows: 2 }} />}
+                      {!departments.loading && !departments.error && !availableOrders.length && (
+                        <Empty
+                          image={Empty.PRESENTED_IMAGE_SIMPLE}
+                          description="Chưa có phòng xét nghiệm đang hoạt động"
+                        />
+                      )}
+                      {unavailableOrders.length > 0 && (
+                        <Alert
+                          type="warning"
+                          showIcon
+                          title="Có phòng đã chọn không còn khả dụng"
+                          description="Giữ lại nội dung phiếu; hãy bỏ phòng không còn khả dụng và kiểm tra lại lựa chọn trước khi gửi."
+                        />
+                      )}
                       <Input
                         allowClear
                         aria-label="Tìm dịch vụ CLS"
@@ -533,31 +578,37 @@ export function DoctorWorkbench({
                         placeholder="Tìm dịch vụ, mã phòng xét nghiệm…"
                       />
                       <div className={styles.orderList}>
-                        {AVAILABLE_ORDERS.filter((order) =>
-                          `${order.code} ${order.name}`
-                            .toLocaleLowerCase("vi-VN")
-                            .includes(orderSearch.toLocaleLowerCase("vi-VN"))
-                        ).map((order) => (
-                          <label className={styles.orderOption} key={order.code}>
-                            <Checkbox
-                              disabled={busy || !canWrite}
-                              checked={selectedOrders.includes(order.code)}
-                              onChange={(event) =>
-                                setSelectedOrders((old) =>
-                                  event.target.checked
-                                    ? [...old, order.code]
-                                    : old.filter((code) => code !== order.code)
-                                )
-                              }
-                            />
-                            <div>
-                              <strong>{order.name}</strong>
-                              <p>
-                                {order.code} · Tầng {order.floor} · {order.badge}
-                              </p>
-                            </div>
-                          </label>
-                        ))}
+                        {availableOrders
+                          .filter((order) =>
+                            `${order.code} ${order.name}`
+                              .toLocaleLowerCase("vi-VN")
+                              .includes(orderSearch.toLocaleLowerCase("vi-VN"))
+                          )
+                          .map((order) => (
+                            <label className={styles.orderOption} key={order.code}>
+                              <Checkbox
+                                disabled={
+                                  busy || !canWrite || departments.loading || !!departments.error
+                                }
+                                checked={selectedOrders.includes(order.code)}
+                                onChange={(event) =>
+                                  setSelectedOrders((old) =>
+                                    event.target.checked
+                                      ? [...old, order.code]
+                                      : old.filter((code) => code !== order.code)
+                                  )
+                                }
+                              />
+                              <div>
+                                <strong>{order.name}</strong>
+                                <p>
+                                  {order.code}
+                                  {order.floor != null ? ` · Tầng ${order.floor}` : ""}
+                                  {order.badge ? ` · ${order.badge}` : ""}
+                                </p>
+                              </div>
+                            </label>
+                          ))}
                       </div>
                     </section>
                     <section className={styles.card}>
@@ -717,7 +768,7 @@ export function DoctorWorkbench({
                       <h2>Toa thuốc điện tử</h2>
                       <p className={styles.allergyNote}>
                         <strong>Dị ứng đã ghi nhận: </strong>
-                        {dossier.data?.patient.allergies?.join(", ") || "Chưa có thông tin"}
+                        {visitAllergyLabel(dossier.data?.patient.allergies)}
                       </p>
                       <Form.List name="items">
                         {(fields, { add, remove }) => (
@@ -856,11 +907,13 @@ export function DoctorWorkbench({
         cancelText="Quay lại chỉnh sửa"
         confirmLoading={busy}
         okButtonProps={{
-          disabled: busy || !canWrite || !selectedOrders.length || !diagnosis.trim(),
+          disabled:
+            busy || !canWrite || catalogBlocked || !selectedOrders.length || !diagnosis.trim(),
         }}
         onCancel={() => !busy && setOrderConfirm(false)}
         onOk={async () => {
-          if (!canWrite || !selectedOrders.length || !diagnosis.trim()) return;
+          if (busy || !canWrite || catalogBlocked || !selectedOrders.length || !diagnosis.trim())
+            return;
           let result: Awaited<ReturnType<typeof clinicalActions.createOrders>> | undefined;
           const saved = await act(async () => {
             result = await clinicalActions.createOrders(patient.visitId, {
@@ -900,10 +953,23 @@ export function DoctorWorkbench({
           <strong>{patient.patientName}</strong> · {patient.clinicTicketNumber}
         </p>
         <p>Chẩn đoán sơ bộ: {diagnosis}</p>
+        {catalogBlocked && (
+          <Alert
+            type="warning"
+            showIcon
+            title="Cần kiểm tra lại danh mục trước khi gửi"
+            description={
+              unavailableOrders.length
+                ? "Có phòng đã chọn không còn khả dụng. Quay lại để kiểm tra phiếu."
+                : "Danh mục đang tải hoặc chưa cập nhật được. Vui lòng thử lại."
+            }
+          />
+        )}
         <ul>
           {selectedOrders.map((code) => (
             <li key={code}>
-              {code} · {AVAILABLE_ORDERS.find((order) => order.code === code)?.name}
+              {code} ·{" "}
+              {availableOrders.find((order) => order.code === code)?.name || "không còn khả dụng"}
             </li>
           ))}
         </ul>
@@ -1015,9 +1081,7 @@ export function DoctorWorkbench({
             </p>
             <p className={styles.reviewAllergies}>
               <strong>Dị ứng đã ghi nhận: </strong>
-              {dossier.data?.patient.allergies?.length
-                ? dossier.data.patient.allergies.join(", ")
-                : "Chưa có thông tin"}
+              {visitAllergyLabel(dossier.data?.patient.allergies)}
             </p>
           </section>
           <section className={styles.reviewSection}>

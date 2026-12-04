@@ -2,12 +2,19 @@ import type { IntakeInput } from "../types/clinical";
 
 export const FAST_RED_FLAG_REASON = "Cờ đỏ F.A.S.T: Nghi ngờ đột quỵ não cấp (giờ vàng)";
 
-// Ca bệnh mẫu theo đặc tả Phase 2; điều dưỡng xác nhận lại bằng số đo thực tế.
+// Bốn tình huống giả lập để kiểm thử routing; không phải bộ tiêu chuẩn chẩn đoán.
 export const NURSE_CASES: { label: string; departmentCode?: string; intake: IntakeInput }[] = [
   {
     label: "[Hô hấp] Viêm phế quản cấp",
     departmentCode: "P.105",
     intake: {
+      symptomCodes: ["SYM_COUGH_CHEST"],
+      noCurrentSymptoms: false,
+      freeTextSymptomsVerified: false,
+      patientNote: "Tình huống giả lập E2E — cần đối chiếu trước khi lưu.",
+      redFlagReason: undefined,
+      weightKg: undefined,
+      heightCm: undefined,
       chiefComplaint: "Ho khạc đờm vàng, sốt, thở rít bỏng rát sau xương ức",
       bloodPressureSystolic: 120,
       bloodPressureDiastolic: 80,
@@ -25,6 +32,13 @@ export const NURSE_CASES: { label: string; departmentCode?: string; intake: Inta
     label: "[Hô hấp] Lao phổi",
     departmentCode: "P.105",
     intake: {
+      symptomCodes: ["SYM_PROLONGED_COUGH"],
+      noCurrentSymptoms: false,
+      freeTextSymptomsVerified: false,
+      patientNote: "Tình huống giả lập E2E — cần đối chiếu trước khi lưu.",
+      redFlagReason: undefined,
+      weightKg: undefined,
+      heightCm: undefined,
       chiefComplaint: "Ho khạc đờm lẫn máu kéo dài > 3 tuần, sốt nhẹ về chiều, gầy sút cân",
       bloodPressureSystolic: 115,
       bloodPressureDiastolic: 75,
@@ -42,7 +56,14 @@ export const NURSE_CASES: { label: string; departmentCode?: string; intake: Inta
     label: "[Tim mạch] Tăng huyết áp",
     departmentCode: "P.103",
     intake: {
-      chiefComplaint: "Đau đầu vùng chẩm gáy vào buổi sáng, hoa mắt, chóng mặt, hồi hộp",
+      symptomCodes: ["SYM_BP_RECHECK"],
+      noCurrentSymptoms: false,
+      freeTextSymptomsVerified: false,
+      patientNote: "Tình huống giả lập E2E — cần đối chiếu trước khi lưu.",
+      redFlagReason: undefined,
+      weightKg: undefined,
+      heightCm: undefined,
+      chiefComplaint: "Đã có tiền sử tăng huyết áp, đến kiểm tra lại huyết áp theo dõi định kỳ",
       bloodPressureSystolic: 165,
       bloodPressureDiastolic: 100,
       heartRate: 88,
@@ -59,6 +80,13 @@ export const NURSE_CASES: { label: string; departmentCode?: string; intake: Inta
     label: "[Thận - Tiết niệu] Sỏi tiết niệu",
     departmentCode: "P.106",
     intake: {
+      symptomCodes: ["SYM_FLANK_PAIN", "SYM_HEMATURIA", "SYM_DYSURIA"],
+      noCurrentSymptoms: false,
+      freeTextSymptomsVerified: false,
+      patientNote: "Tình huống giả lập E2E — cần đối chiếu trước khi lưu.",
+      redFlagReason: undefined,
+      weightKg: undefined,
+      heightCm: undefined,
       chiefComplaint: "Cơn đau quặn thận thắt lưng lan bẹn, buồn nôn, đái buốt đái máu",
       bloodPressureSystolic: 135,
       bloodPressureDiastolic: 85,
@@ -70,24 +98,6 @@ export const NURSE_CASES: { label: string; departmentCode?: string; intake: Inta
       symptomSeverity: "Nặng",
       symptomDuration: "2 giờ",
       isRedFlag: false,
-    },
-  },
-  {
-    label: "[Lão khoa] Đột quỵ não (F.A.S.T)",
-    // Đột quỵ cấp chuyển STAT P.001 qua Intake, không gợi ý khám thường P.107.
-    intake: {
-      chiefComplaint: "Khởi phát đột ngột méo miệng, liệt yếu nửa người trái, nói ngọng khó hiểu",
-      bloodPressureSystolic: 170,
-      bloodPressureDiastolic: 95,
-      heartRate: 92,
-      temperature: 37.0,
-      spo2: 97,
-      respiratoryRate: 18,
-      symptomOnset: "",
-      symptomSeverity: "",
-      symptomDuration: "",
-      isRedFlag: true,
-      redFlagReason: FAST_RED_FLAG_REASON,
     },
   },
 ];

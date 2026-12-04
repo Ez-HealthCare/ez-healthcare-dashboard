@@ -7,20 +7,47 @@ export const clinicalActions = clinicalService;
 
 export function useClinicalData<T>(load: () => Promise<T>, pollMs = 5_000, refreshOnFocus = false) {
   const loader = useRef(load);
+  const requestId = useRef(0);
+  const mounted = useRef(false);
+  const pending = useRef(false);
   const [data, setData] = useState<T>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [lastUpdatedAt, setLastUpdatedAt] = useState<string>();
-  const refresh = useCallback(async () => {
+  const run = useCallback(async (background: boolean) => {
+    if (background && pending.current) return;
+    pending.current = true;
+    const id = ++requestId.current;
+    if (!background) {
+      queueMicrotask(() => {
+        if (mounted.current && id === requestId.current) setLoading(true);
+      });
+    }
     try {
-      setData(await loader.current());
+      const next = await loader.current();
+      if (!mounted.current || id !== requestId.current) return;
+      setData(next);
       setLastUpdatedAt(new Date().toISOString());
       setError("");
     } catch (error) {
+      if (!mounted.current || id !== requestId.current) return;
       setError(error instanceof Error ? error.message : "Không thể tải dữ liệu.");
     } finally {
-      setLoading(false);
+      if (mounted.current && id === requestId.current) {
+        pending.current = false;
+        setLoading(false);
+      }
     }
+  }, []);
+  const refresh = useCallback(() => run(false), [run]);
+
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+      pending.current = false;
+      requestId.current += 1;
+    };
   }, []);
 
   useEffect(() => {
@@ -30,10 +57,10 @@ export function useClinicalData<T>(load: () => Promise<T>, pollMs = 5_000, refre
   useEffect(() => {
     void refresh();
     const timer = window.setInterval(() => {
-      if (document.visibilityState === "visible") void refresh();
+      if (document.visibilityState === "visible") void run(true);
     }, pollMs);
     return () => window.clearInterval(timer);
-  }, [pollMs, refresh]);
+  }, [pollMs, refresh, run]);
 
   useEffect(() => {
     if (!refreshOnFocus) return;

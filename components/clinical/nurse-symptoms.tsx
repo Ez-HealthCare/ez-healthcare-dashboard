@@ -1,7 +1,8 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Alert, Button, Checkbox, Form, Select } from "antd";
+import { KeywordReviewPanel } from "./keyword-review";
 import type { FormInstance } from "antd";
 import { clinicalActions, useClinicalData } from "@/hooks/use-clinical";
 import { clinicalErrorMessage } from "@/lib/clinical-error";
@@ -25,14 +26,29 @@ export function NurseSymptoms({
   onSaved: (value: VisitSymptoms) => void;
   busy: boolean;
 }) {
+  const initialRecommendation = useClinicalData(
+    () => clinicalActions.visitRecommendation(visit.visitId),
+    60_000
+  );
+  const [savedRecommendation, setSavedRecommendation] = useState<TriageRecommendation>();
+  const displayedReview =
+    savedRecommendation?.keywordReview ?? initialRecommendation.data?.keywordReview;
   const options = useClinicalData(clinicalActions.symptomOptions, 60_000);
   const [revision, setRevision] = useState(visit.nurseDeclaration?.revision ?? 0);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [savedNotice, setSavedNotice] = useState("");
   const noSymptoms = Form.useWatch("noCurrentSymptoms", form);
+  const symptomCodes = Form.useWatch("symptomCodes", form);
   const draft = visit.patientDeclaration;
   const lock = useRef(false);
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
   const save = async () => {
     if (lock.current || saving || busy) return;
     lock.current = true;
@@ -49,25 +65,39 @@ export function NurseSymptoms({
         symptomOnset: values.symptomOnset,
         symptomDuration: values.symptomDuration,
         symptomSeverity: values.symptomSeverity,
+        patientNote: values.patientNote,
         completed: false,
       });
+      if (!mounted.current) return;
       setRevision(result.nurseDeclaration?.revision ?? revision);
       onSaved(result);
+      setSavedNotice("Đã lưu bổ sung. Đang tải lại đề xuất từ bản đã lưu.");
+      setSavedRecommendation(undefined);
       const mapping = await clinicalActions.visitRecommendation(visit.visitId);
+      if (!mounted.current) return;
+      setSavedRecommendation(mapping);
       const current = form.getFieldsValue();
       if (
         JSON.stringify(current.symptomCodes ?? []) === JSON.stringify(values.symptomCodes ?? []) &&
-        current.noCurrentSymptoms === values.noCurrentSymptoms
+        current.noCurrentSymptoms === values.noCurrentSymptoms &&
+        current.chiefComplaint === values.chiefComplaint &&
+        current.patientNote === values.patientNote
       )
         onRecommendation(mapping);
       setSavedNotice(
         "Đã lưu bổ sung và cập nhật gợi ý phân phòng. Bản tự khai của bệnh nhân không thay đổi."
       );
     } catch (failure) {
+      if (!mounted.current) return;
+      setSavedNotice((previous) =>
+        previous
+          ? "Đã lưu bổ sung nhưng chưa tải được đề xuất. Tải lại trước khi phân phòng."
+          : previous
+      );
       setError(clinicalErrorMessage(failure));
     } finally {
       lock.current = false;
-      setSaving(false);
+      if (mounted.current) setSaving(false);
     }
   };
   return (
@@ -94,8 +124,28 @@ export function NurseSymptoms({
           <p>{draft.patientNote}</p>
         </>
       )}
+      {initialRecommendation.loading && !displayedReview && (
+        <p role="status">Đang tải đề xuất từ bản khai…</p>
+      )}
+      {initialRecommendation.error && (
+        <Alert
+          type="warning"
+          showIcon
+          title="Chưa cập nhật được đề xuất"
+          description="Bạn vẫn có thể ghi bổ sung. Tải lại đề xuất trước khi xác nhận phân phòng."
+          action={<Button onClick={() => void initialRecommendation.refresh()}>Thử lại</Button>}
+        />
+      )}
+      {displayedReview && <KeywordReviewPanel review={displayedReview} />}
       <h3>Điều dưỡng bổ sung và xác minh</h3>
-      {error && <Alert type="error" showIcon title="Chưa lưu được bổ sung" description={error} />}
+      {error && (
+        <Alert
+          type="error"
+          showIcon
+          title={savedNotice ? "Chưa cập nhật được đề xuất" : "Chưa lưu được bổ sung"}
+          description={error}
+        />
+      )}
       {options.error && (
         <Alert type="warning" showIcon title="Chưa tải được danh mục triệu chứng" />
       )}
@@ -118,6 +168,14 @@ export function NurseSymptoms({
           optionFilterProp="label"
         />
       </Form.Item>
+      {!noSymptoms && !symptomCodes?.length && (
+        <Form.Item name="freeTextSymptomsVerified" valuePropName="checked">
+          <Checkbox>
+            Tôi đã xác minh triệu chứng mô tả bằng văn bản với người bệnh; chưa có mã danh mục phù
+            hợp.
+          </Checkbox>
+        </Form.Item>
+      )}
       <Button
         disabled={!visit.triageStartedAt || busy}
         loading={saving}

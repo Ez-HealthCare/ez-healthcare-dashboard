@@ -1,3 +1,5 @@
+import { adminService } from "../services/admin.service.ts";
+import { http } from "../lib/api/http.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { scheduleDayOffset, scheduleWeekStart, scheduleWeekDays } from "../lib/admin-schedule.ts";
@@ -39,4 +41,42 @@ test("past shifts use Vietnam end-of-shift boundaries", async () => {
   assert.equal(isPastAdminShift("2026-11-25", "AFTERNOON", at("00:00:00")), true);
   assert.equal(isPastAdminShift("2026-11-27", "MORNING", at("23:00:00")), false);
   assert.equal(isPastAdminShift("2026-11-26", "LEGACY", at("00:00:00")), true);
+});
+
+test("reception shifts use shiftDate in query/body and preserve absolute UTC timestamps", async () => {
+  const previous = http.defaults.adapter;
+  const requests = [];
+  const record = {
+    id: "shift",
+    shiftDate: "2026-12-05",
+    shiftStartsAt: "2026-12-05T00:00:00.000Z",
+    shiftEndsAt: "2026-12-05T04:30:00.000Z",
+  };
+  http.defaults.adapter = async (config) => {
+    requests.push(config);
+    return {
+      data: config.method === "get" ? [record] : record,
+      status: 200,
+      statusText: "OK",
+      headers: {},
+      config,
+    };
+  };
+  try {
+    assert.deepEqual(await adminService.getReceptionShifts("2026-12-05"), [record]);
+    assert.deepEqual(requests[0].params, { shiftDate: "2026-12-05" });
+    const created = await adminService.createReceptionShift({
+      shiftDate: "2026-12-05",
+      shiftType: "MORNING",
+      deskCode: "99",
+      receptionistId: "staff",
+    });
+    const body = JSON.parse(requests[1].data);
+    assert.equal(body.shiftDate, "2026-12-05");
+    assert.equal(Object.hasOwn(body, "businessDate"), false);
+    assert.equal(created.shiftStartsAt, record.shiftStartsAt);
+    assert.equal(created.shiftEndsAt, record.shiftEndsAt);
+  } finally {
+    http.defaults.adapter = previous;
+  }
 });

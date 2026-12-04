@@ -11,6 +11,7 @@ import { formatDate, formatDateTime } from "@/lib/display-format";
 import { isFinalVisit, patientRecordLink } from "@/lib/visit-status";
 import {
   patientJourneyFocus,
+  patientDirections,
   patientJourneyStepState,
   patientVisitStatus,
   patientStepDescription,
@@ -173,6 +174,7 @@ export function PatientVisitOverview({
     );
   const next = patientJourneyFocus(visit, dossier);
   const final = isFinalVisit(visit.status);
+  const directions = patientDirections(visit, next);
   return (
     <section className={styles.overview} aria-label="Lượt khám hiện tại" data-tone={next.tone}>
       <div className={styles.overviewHeader}>
@@ -255,7 +257,7 @@ export function PatientVisitOverview({
                 onClick={() => setDirectionsOpen(!directionsOpen)}
               >
                 <PatientIcon name="pin" />
-                {next.destination ? "Xem hướng dẫn đến phòng" : "Xem hướng dẫn tiếp theo"}
+                {directions.buttonLabel}
                 <PatientIcon name="arrow" />
               </button>
             )}
@@ -266,15 +268,12 @@ export function PatientVisitOverview({
               id="patient-room-directions"
               hidden={!directionsOpen}
             >
-              <strong>
-                {next.destination
-                  ? `${next.destination.code} · ${next.destination.name}`
-                  : next.destinationLabel}
-              </strong>
-              <p>
-                {next.destination?.floor != null ? `Tầng ${next.destination.floor}. ` : ""}
-                {next.description}
-              </p>
+              <strong>{directions.heading}</strong>
+              <ul>
+                {directions.instructions.map((instruction) => (
+                  <li key={instruction}>{instruction}</li>
+                ))}
+              </ul>
             </div>
           )}
         </div>
@@ -294,7 +293,11 @@ export function PatientVisitOverview({
               <strong>
                 {next.destination
                   ? `${next.destination.code} · ${next.destination.name}`
-                  : "Chưa có thông tin phòng"}
+                  : visit.status === "HALL_WAITING"
+                    ? "Theo dõi số tại sảnh"
+                    : ["RECEPTION_VERIFIED", "TRIAGE_PENDING"].includes(visit.status)
+                      ? "Theo hướng dẫn của Điều dưỡng"
+                      : "Chưa có thông tin phòng"}
               </strong>
               {next.destination?.floor != null && <small>Tầng {next.destination.floor}</small>}
               {!next.destination && <small>Nhân viên y tế sẽ hướng dẫn bạn.</small>}
