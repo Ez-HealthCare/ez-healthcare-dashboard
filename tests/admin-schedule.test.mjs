@@ -80,3 +80,14 @@ test("reception shifts use shiftDate in query/body and preserve absolute UTC tim
     http.defaults.adapter = previous;
   }
 });
+
+
+test("shift display distinguishes future/current/ended periods at Vietnam boundaries", async()=>{
+ const {adminShiftPhase}=await import('../lib/admin-schedule.ts');
+ const phase=(type,time)=>adminShiftPhase('2026-12-09',type,new Date('2026-12-09T'+time+'Z'));
+ assert.equal(phase('MORNING','00:00:00'),'Trong ca');
+ assert.equal(phase('MORNING','04:30:00'),'Đã kết thúc');
+ assert.equal(phase('AFTERNOON','05:59:59'),'Chưa đến ca');
+ assert.equal(phase('AFTERNOON','06:00:00'),'Trong ca');
+ assert.equal(phase('AFTERNOON','10:00:00'),'Đã kết thúc');
+});

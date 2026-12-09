@@ -23,3 +23,16 @@ export function isPastAdminShift(day: string | Date, type: string, now = new Dat
   const endAt = Date.parse(date + "T" + end + ":00+07:00");
   return !Number.isFinite(endAt) || now.getTime() >= endAt;
 }
+
+/** Display phase is independent from the setting that permits new arrivals. */
+export function adminShiftPhase(day: string, type: string, now = new Date()): string {
+  const start = type === "MORNING" ? "07:00" : type === "AFTERNOON" ? "13:00" : undefined;
+  if (!start) return "Ca không hợp lệ";
+  const from = Date.parse(`${day.slice(0, 10)}T${start}:00+07:00`);
+  if (!Number.isFinite(from)) return "Ngày không hợp lệ";
+  return now.getTime() < from
+    ? "Chưa đến ca"
+    : isPastAdminShift(day, type, now)
+      ? "Đã kết thúc"
+      : "Trong ca";
+}

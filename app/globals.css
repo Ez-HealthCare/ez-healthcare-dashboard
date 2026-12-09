@@ -108,3 +108,13 @@ h3 {
     min-height: 0;
   }
 }
+
+/* Keep the required marker after its label across all forms. */
+.ant-form-item .ant-form-item-label > label.ant-form-item-required::before {
+  order: 1;
+  margin-inline-start: 4px;
+  margin-inline-end: 0;
+}
+.ant-form-item .ant-form-item-label > label.ant-form-item-required::after {
+  order: 2;
+}

@@ -29,6 +29,7 @@ export interface VisitSymptoms {
   visitId: string;
   patientDeclaration: SymptomDeclaration | null;
   nurseDeclaration?: SymptomDeclaration | null;
+  triageDesk?: { name: string; code: string; location: string } | null;
   triageStartedAt: string | null;
   patientEditable: boolean;
   nurseEditable: boolean;
@@ -68,6 +69,7 @@ export interface TriageRecommendation {
   source: string;
 }
 export interface CurrentVisit {
+  triageDesk?: { name: string; code: string; location: string } | null;
   stageEta?: {
     station: "triage" | "clinic";
     status: "travelling" | "waiting" | "in-service";

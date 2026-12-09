@@ -232,7 +232,14 @@ export function PatientVisitOverview({
               )}
             </p>
           )}
-          {visit.stageEta?.status === "in-service" && <p>Đang sàng lọc</p>}
+          {visit.stageEta?.status === "in-service" && (
+            <p>
+              Đang sàng lọc
+              {visit.triageDesk
+                ? ` tại ${visit.triageDesk.name}${visit.triageDesk.location ? " · " + visit.triageDesk.location : ""}`
+                : ""}
+            </p>
+          )}
           <PatientReturnNotice
             key={visit.visitId + "-" + (visit.returnReportedAt || visit.status)}
             visit={visit}

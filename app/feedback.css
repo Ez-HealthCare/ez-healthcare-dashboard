@@ -59,3 +59,75 @@
   font-size: var(--feedback-body-size);
   line-height: 1.5;
 }
+
+/* Dialog feedback shares one reading rhythm, including portal-based confirms. */
+:root .ant-modal .ant-modal-header {
+  margin-bottom: 20px;
+}
+:root .ant-modal .ant-modal-title,
+:root .ant-modal .ant-modal-confirm-title {
+  padding-inline-end: 28px;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+:root .ant-modal .ant-modal-body,
+:root .ant-modal .ant-modal-confirm-content {
+  font-size: 16px;
+  line-height: 1.625;
+  overflow-wrap: anywhere;
+}
+:root .ant-modal .ant-modal-footer,
+:root .ant-modal .ant-modal-confirm-btns {
+  margin-top: 24px;
+}
+:root .ant-modal .ant-modal-footer .ant-btn,
+:root .ant-modal .ant-modal-confirm-btns .ant-btn {
+  font-size: 16px;
+  min-height: 44px;
+}
+:root .ant-modal .ant-alert {
+  padding: 16px 20px;
+  border-radius: 12px;
+}
+:root .ant-modal .ant-alert-title {
+  margin-bottom: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+:root .ant-modal .ant-alert-description {
+  font-size: 16px;
+  line-height: 1.625;
+}
+:root .ant-modal .ant-alert-description :is(p, ul, ol) {
+  margin-block: 0;
+}
+:root .ant-modal .ant-alert-description :is(ul, ol) {
+  padding-inline-start: 20px;
+}
+:root .ant-modal .ant-alert-description li + li {
+  margin-top: 6px;
+}
+:root .ant-popconfirm .ant-popconfirm-title {
+  font-size: 16px;
+  line-height: 1.5;
+}
+:root .ant-popconfirm .ant-popconfirm-description {
+  font-size: 14px;
+  line-height: 1.6;
+  margin-top: 8px;
+}
+@media (max-width: 480px) {
+  :root .ant-modal .ant-modal-header {
+    margin-bottom: 16px;
+  }
+  :root .ant-modal .ant-modal-title,
+  :root .ant-modal .ant-modal-confirm-title {
+    font-size: 18px;
+  }
+  :root .ant-modal .ant-alert {
+    padding: 16px;
+  }
+}

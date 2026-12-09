@@ -1,12 +1,15 @@
 "use client";
 
+import { ServicePointManager } from "./service-point-manager";
+import { servicePoints } from "@/hooks/use-service-points";
 import { ROOM_TYPE_OPTIONS, roomTypeLabel } from "@/lib/constants/room-types";
 import { adminErrorText, isAdminConflict } from "@/lib/admin-error";
 import { vietnameseSymptomName } from "@/lib/symptom-labels";
 import { useState } from "react";
 import { useAdminMutation, useAdminSessionState } from "@/hooks/use-admin-interaction";
 import { AdminFormModal } from "./admin-form-modal";
-import { isPastAdminShift } from "@/lib/admin-schedule";
+import { useAdminRouteTab } from "@/hooks/use-admin-route-tab";
+import { isPastAdminShift, adminShiftPhase } from "@/lib/admin-schedule";
 import { useIdentity } from "@/hooks/use-auth-session";
 import {
   Alert,
@@ -958,6 +961,30 @@ function AdminUsersSection() {
 // 3. DEPARTMENTS SECTION
 // -------------------------------------------------------------
 function AdminDepartmentsSection() {
+  const [tab, setTab] = useAdminRouteTab(
+    "catalog.tab",
+    ["departments", "points"] as const,
+    "departments"
+  );
+  return (
+    <>
+      <div className={styles.pageHeading}>
+        <h1>Quản lý Phòng khám và Quầy phục vụ</h1>
+      </div>
+      <Tabs
+        aria-label="Danh mục quản trị"
+        activeKey={tab}
+        onChange={(v) => setTab(v as "departments" | "points")}
+        items={[
+          { key: "departments", label: "Danh sách Khoa/Phòng" },
+          { key: "points", label: "Điểm phục vụ" },
+        ]}
+      />
+      {tab === "departments" ? <AdminDepartmentCatalog /> : <ServicePointManager mode="points" />}
+    </>
+  );
+}
+function AdminDepartmentCatalog() {
   const { message } = App.useApp();
   const { pending, guard, isPending } = useAdminMutation();
   const [departmentTab, setDepartmentTab] = useAdminSessionState("departments.tab", "managed");
@@ -978,6 +1005,31 @@ function AdminDepartmentsSection() {
     departmentTab
   );
 
+  const [roomSearch, setRoomSearch] = useState("");
+  const [roomTypeFilter, setRoomTypeFilter] = useState<string>();
+  const [roomStatusFilter, setRoomStatusFilter] = useState<string>();
+  const resetRoomPage = () => {
+    setManagedPage(1);
+    setArchivedPage(1);
+  };
+  const normalizeRoomSearch = (value: string) =>
+    value
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .replace(/đ/g, "d")
+      .replace(/Đ/g, "D")
+      .toLowerCase()
+      .trim();
+  const visibleDepartments = (departments ?? [])
+    .filter((room) => {
+      const query = normalizeRoomSearch(roomSearch);
+      return (
+        (!query || normalizeRoomSearch(`${room.code} ${room.name}`).includes(query)) &&
+        (!roomTypeFilter || room.roomType === roomTypeFilter) &&
+        (archivedView || !roomStatusFilter || room.isActive === (roomStatusFilter === "active"))
+      );
+    })
+    .sort((a, b) => a.code.localeCompare(b.code, "vi", { numeric: true, sensitivity: "base" }));
   const [closure, setClosure] = useState<{
     room: AdminDepartmentItem;
     archive: boolean;
@@ -1199,101 +1251,143 @@ function AdminDepartmentsSection() {
 
   return (
     <>
-      <div className={styles.pageHeading}>
-        <div>
-          <h1>Khoa và phòng khám</h1>
-          <p>
-            Cấu hình buồng khám lâm sàng, phòng xét nghiệm, chụp chiếu và chỉ tiêu tiếp nhận định
-            mức.
-          </p>
+      <section className={styles.catalogPanel} aria-label="Danh mục khoa và phòng">
+        <div className={styles.pageHeading}>
+          <div>
+            <h1>Khoa và phòng khám</h1>
+            <p>
+              Cấu hình buồng khám lâm sàng, phòng xét nghiệm, chụp chiếu và chỉ tiêu tiếp nhận định
+              mức.
+            </p>
+          </div>
+          <Button
+            disabled={pending}
+            type="primary"
+            onClick={() => {
+              setEditingDept(null);
+              setModalOpen(true);
+            }}
+          >
+            Thêm phòng khám mới
+          </Button>
         </div>
-        <Button
-          disabled={pending}
-          type="primary"
-          onClick={() => {
-            setEditingDept(null);
-            setModalOpen(true);
+        <Tabs
+          activeKey={departmentTab}
+          onChange={(key) => {
+            if (!isPending()) setDepartmentTab(key);
           }}
-        >
-          Thêm phòng khám mới
-        </Button>
-      </div>
-
-      <Tabs
-        activeKey={departmentTab}
-        onChange={(key) => {
-          if (!isPending()) setDepartmentTab(key);
-        }}
-        items={[
-          { key: "managed", label: "Đang quản lý" },
-          { key: "archived", label: "Đã lưu trữ" },
-        ]}
-      />
-      {archivedView && (
-        <p>Khôi phục đưa phòng về Tạm dừng; hồ sơ và lịch sử vẫn được giữ nguyên.</p>
-      )}
-      <AdminLoadError error={error} refresh={refresh} />
-      <div className={styles.tableCard}>
-        <AdminPanelHeading
-          title="Danh sách khoa và phòng"
-          meta={
-            departments
-              ? `${departments.length} khoa/phòng`
-              : loading
-                ? "Đang tải danh sách"
-                : "Chưa tải được danh sách"
-          }
+          items={[
+            { key: "managed", label: "Đang quản lý" },
+            { key: "archived", label: "Đã lưu trữ" },
+          ]}
         />
-        <p className={styles.tableHint}>Cuộn ngang để xem đầy đủ các cột.</p>
-        <Table
-          scroll={{ x: 1000 }}
-          tableLayout="fixed"
-          rowKey="id"
-          columns={
-            archivedView
-              ? [
-                  ...columns.slice(0, -1),
-                  {
-                    title: "Thời điểm lưu trữ",
-                    dataIndex: "archivedAt",
-                    key: "archivedAt",
-                    width: 190,
-                    render: (value: string) =>
-                      value
-                        ? new Intl.DateTimeFormat("vi-VN", {
-                            timeZone: "Asia/Ho_Chi_Minh",
-                            dateStyle: "short",
-                            timeStyle: "short",
-                          }).format(new Date(value))
-                        : "—",
-                  },
-                  columns[columns.length - 1],
-                ]
-              : columns
-          }
-          locale={{
-            emptyText: error
-              ? "Dữ liệu chưa tải được."
-              : archivedView
-                ? "Chưa có phòng đã lưu trữ."
-                : "Chưa có khoa/phòng.",
-          }}
-          dataSource={departments || []}
-          loading={loading}
-          pagination={{
-            ...ADMIN_LIST_PAGINATION,
-            current: departments
-              ? Math.min(
-                  archivedView ? archivedPage : managedPage,
-                  Math.max(1, Math.ceil(departments.length / ADMIN_LIST_PAGINATION.pageSize))
-                )
-              : archivedView
-                ? archivedPage
-                : managedPage,
-            onChange: archivedView ? setArchivedPage : setManagedPage,
-          }}
-        />
-      </div>
+        <div className={styles.catalogFilters} role="group" aria-label="Lọc danh sách phòng">
+          <Input
+            aria-label="Tìm tên hoặc mã phòng"
+            placeholder="Tìm tên hoặc mã phòng"
+            allowClear
+            value={roomSearch}
+            onChange={(event) => {
+              setRoomSearch(event.target.value);
+              resetRoomPage();
+            }}
+          />
+          <Select
+            aria-label="Lọc loại phòng"
+            placeholder="Tất cả loại phòng"
+            allowClear
+            value={roomTypeFilter}
+            options={ROOM_TYPE_OPTIONS}
+            onChange={(value) => {
+              setRoomTypeFilter(value);
+              resetRoomPage();
+            }}
+          />
+          {!archivedView && (
+            <Select
+              aria-label="Lọc trạng thái phòng"
+              placeholder="Tất cả trạng thái"
+              allowClear
+              value={roomStatusFilter}
+              options={[
+                { value: "active", label: "Hoạt động" },
+                { value: "paused", label: "Tạm dừng" },
+              ]}
+              onChange={(value) => {
+                setRoomStatusFilter(value);
+                resetRoomPage();
+              }}
+            />
+          )}
+        </div>{" "}
+        <AdminLoadError error={error} refresh={refresh} />
+        <div className={`${styles.tableCard} ${styles.catalogTable}`}>
+          <AdminPanelHeading
+            title="Danh sách khoa và phòng"
+            meta={
+              departments
+                ? `${visibleDepartments.length} / ${departments.length} khoa/phòng`
+                : loading
+                  ? "Đang tải danh sách"
+                  : "Chưa tải được danh sách"
+            }
+          />
+          <p className={styles.tableHint}>Cuộn ngang để xem đầy đủ các cột.</p>
+          <Table
+            scroll={{ x: 1000 }}
+            tableLayout="fixed"
+            rowKey="id"
+            columns={
+              archivedView
+                ? [
+                    ...columns.slice(0, -1),
+                    {
+                      title: "Thời điểm lưu trữ",
+                      dataIndex: "archivedAt",
+                      key: "archivedAt",
+                      width: 190,
+                      render: (value: string) =>
+                        value
+                          ? new Intl.DateTimeFormat("vi-VN", {
+                              timeZone: "Asia/Ho_Chi_Minh",
+                              dateStyle: "short",
+                              timeStyle: "short",
+                            }).format(new Date(value))
+                          : "—",
+                    },
+                    columns[columns.length - 1],
+                  ]
+                : columns
+            }
+            locale={{
+              emptyText: error
+                ? "Dữ liệu chưa tải được."
+                : departments?.length
+                  ? "Không có phòng phù hợp với bộ lọc."
+                  : archivedView
+                    ? "Chưa có phòng đã lưu trữ."
+                    : "Chưa có khoa/phòng.",
+            }}
+            dataSource={visibleDepartments}
+            loading={loading}
+            pagination={{
+              ...ADMIN_LIST_PAGINATION,
+              current: departments
+                ? Math.min(
+                    archivedView ? archivedPage : managedPage,
+                    Math.max(
+                      1,
+                      Math.ceil(visibleDepartments.length / ADMIN_LIST_PAGINATION.pageSize)
+                    )
+                  )
+                : archivedView
+                  ? archivedPage
+                  : managedPage,
+              onChange: archivedView ? setArchivedPage : setManagedPage,
+            }}
+          />
+        </div>
+      </section>
 
       <AdminFormModal
         pending={pending}
@@ -1508,10 +1602,12 @@ function AdminDepartmentsSection() {
 function AdminSchedulesSection() {
   const { message } = App.useApp();
   const { pending, guard, isPending } = useAdminMutation();
-  const [scheduleTab, setScheduleTab] = useAdminSessionState<"doctor" | "reception">(
+  const [scheduleTab, setScheduleTab] = useAdminRouteTab(
     "schedules.tab",
+    ["doctor", "reception", "nurse"] as const,
     "doctor"
   );
+  const [nurseModalOpen, setNurseModalOpen] = useState(false);
 
   // Doctor schedules state
   const [doctorModalOpen, setDoctorModalOpen] = useState(false);
@@ -1523,6 +1619,7 @@ function AdminSchedulesSection() {
   );
   const deptsState = useAdminData(adminActions.getDepartments, 60_000);
 
+  const servicePointState = useAdminData(servicePoints.list, 30000);
   // Reception shifts state
   const [receptionModalOpen, setReceptionModalOpen] = useState(false);
   const [receptionForm] = Form.useForm<ReceptionShiftFormValues>();
@@ -1614,6 +1711,7 @@ function AdminSchedulesSection() {
             <>
               <strong>{record.doctor?.name ?? record.doctorName ?? "Bác sĩ"}</strong>
               <small>{record.doctor?.email ?? record.doctorEmail}</small>
+              <span>{adminShiftPhase(record.shiftDate, record.shiftType)}</span>
               <span>
                 Định mức: {record.maxQuota} lượt · {record.slotDurationMin} phút/lượt
               </span>
@@ -1641,15 +1739,24 @@ function AdminSchedulesSection() {
           summary: record.receptionist?.name || "Lễ tân",
           type: record.shiftType,
           station: record.deskCode,
-          stationLabel: `Quầy ${record.deskCode}`,
+          stationLabel:
+            (servicePointState.data ?? []).find(
+              (p) => p.kind === "RECEPTION" && p.code === record.deskCode
+            )?.name ?? `Quầy tiếp đón ${record.deskCode}`,
           content: (
             <>
               <strong>{record.receptionist?.name || "Lễ tân"}</strong>
               <small>{record.receptionist?.email || record.receptionistId}</small>
+              <span>{adminShiftPhase(record.shiftDate, record.shiftType)}</span>
               <Badge
                 status={record.acceptingCalls ? "success" : "default"}
-                text={record.acceptingCalls ? "Đang tiếp nhận số" : "Tạm ngưng"}
+                text={
+                  record.acceptingCalls
+                    ? "Nhận mới: cho phép khi trong ca"
+                    : "Nhận mới: đã tạm dừng"
+                }
               />
+
               {isPastAdminShift(record.shiftDate, record.shiftType) ? (
                 <small>Ca đã kết thúc — không thể hủy phân công.</small>
               ) : (
@@ -1671,63 +1778,87 @@ function AdminSchedulesSection() {
 
   return (
     <>
-      <div className={styles.pageHeading}>
+      <div className={`${styles.pageHeading} ${styles.scheduleHeading}`}>
         <div>
           <h1>Lịch trực</h1>
-          <p>
-            Phân công bác sĩ khám bệnh tại các buồng chuyên khoa và bố trí nhân viên trực quầy sảnh.
-          </p>
+          <p>Phân ca bác sĩ, quầy tiếp đón và bàn sàng lọc theo ngày làm việc.</p>
         </div>
         <div>
           {scheduleTab === "doctor" ? (
             <Button disabled={pending} type="primary" onClick={() => setDoctorModalOpen(true)}>
-              Phân ca bác sĩ mới
+              Phân ca bác sĩ
+            </Button>
+          ) : scheduleTab === "nurse" ? (
+            <Button type="primary" onClick={() => setNurseModalOpen(true)}>
+              Phân ca điều dưỡng
             </Button>
           ) : (
-            <Button disabled={pending} type="primary" onClick={() => setReceptionModalOpen(true)}>
-              Phân ca quầy tiếp đón mới
+            <Button
+              disabled={pending}
+              type="primary"
+              onClick={() => {
+                void servicePointState.refresh();
+                setReceptionModalOpen(true);
+              }}
+            >
+              Phân ca lễ tân
             </Button>
           )}
         </div>
       </div>
 
-      <div>
-        <Radio.Group
+      <div className={styles.scheduleTabs}>
+        <Tabs
           aria-label="Loại lịch trực"
-          value={scheduleTab}
-          onChange={(e) => setScheduleTab(e.target.value)}
-          buttonStyle="solid"
-        >
-          <Radio.Button value="doctor">Lịch bác sĩ</Radio.Button>
-          <Radio.Button value="reception">Ca quầy</Radio.Button>
-        </Radio.Group>
+          activeKey={scheduleTab}
+          onChange={(key) => {
+            if (!isPending()) setScheduleTab(key as "doctor" | "reception" | "nurse");
+          }}
+          items={[
+            { key: "doctor", label: "Lịch bác sĩ" },
+            { key: "reception", label: "Lịch lễ tân" },
+            { key: "nurse", label: "Lịch điều dưỡng" },
+          ]}
+        />
       </div>
 
-      <AdminShiftGrid
-        key={scheduleTab}
-        contextKey={scheduleTab}
-        shifts={shifts}
-        stations={
-          scheduleTab === "doctor"
-            ? departments.map((department) => ({
-                id: department.code,
-                label: `${department.code} · ${department.name}`,
-              }))
-            : ["01", "02", "03", "04"].map((id) => ({ id, label: `Quầy ${id}` }))
-        }
-        loading={boardState.loading}
-        error={boardState.error}
-        refresh={boardState.refresh}
-      />
-      <AdminLoadError
-        error={scheduleTab === "doctor" ? doctorsState.error : receptionistsState.error}
-        refresh={scheduleTab === "doctor" ? doctorsState.refresh : receptionistsState.refresh}
-      />
-      {scheduleTab === "doctor" && (
-        <AdminLoadError error={deptsState.error} refresh={deptsState.refresh} />
-      )}
+      {scheduleTab === "nurse" ? (
+        <ServicePointManager
+          mode="nurse"
+          createOpen={nurseModalOpen}
+          onCreateClose={() => setNurseModalOpen(false)}
+        />
+      ) : (
+        <>
+          <AdminShiftGrid
+            key={scheduleTab}
+            contextKey={scheduleTab}
+            shifts={shifts}
+            stations={
+              scheduleTab === "doctor"
+                ? departments.map((department) => ({
+                    id: department.code,
+                    label: `${department.code} · ${department.name}`,
+                  }))
+                : (servicePointState.data ?? [])
+                    .filter((p) => p.kind === "RECEPTION")
+                    .map((p) => ({ id: p.code, label: p.name }))
+            }
+            loading={boardState.loading}
+            error={boardState.error}
+            refresh={boardState.refresh}
+          />
+          <AdminLoadError
+            error={scheduleTab === "doctor" ? doctorsState.error : receptionistsState.error}
+            refresh={scheduleTab === "doctor" ? doctorsState.refresh : receptionistsState.refresh}
+          />
+          {scheduleTab === "doctor" && (
+            <AdminLoadError error={deptsState.error} refresh={deptsState.refresh} />
+          )}
 
-      {/* DOCTOR SCHEDULE MODAL */}
+          {/* DOCTOR SCHEDULE MODAL */}
+        </>
+      )}
       <AdminFormModal
         pending={pending}
         isPending={isPending}
@@ -1863,11 +1994,10 @@ function AdminSchedulesSection() {
             <Select
               showSearch
               optionFilterProp="label"
-              placeholder="Chọn quầy 01–99"
-              options={Array.from({ length: 99 }, (_, index) => {
-                const code = String(index + 1).padStart(2, "0");
-                return { label: `Quầy ${code}`, value: code };
-              })}
+              placeholder="Chọn quầy tiếp đón hoạt động"
+              options={(servicePointState.data ?? [])
+                .filter((p) => p.kind === "RECEPTION" && p.status === "ACTIVE")
+                .map((p) => ({ label: p.name, value: p.code }))}
             />
           </Form.Item>
 

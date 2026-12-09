@@ -11,7 +11,7 @@ const API_URL = (
 const ALLOWED = [
   /^paraclinical\/worklist$/,
   /^visits\/me\/reception-live$/,
-  /^visits\/triage\/(queue|history)$/,
+  /^visits\/triage\/(queue|history|desk|desk\/availability)$/,
   /^visits\/me\/history$/,
   /^visits\/doctor\/history(\/[0-9a-f-]{36})?$/i,
   /^visits\/(hall-ticket|me\/current|reception\/(queue|records|expired|call-next)|doctor\/rooms)$/,
@@ -27,7 +27,7 @@ const ALLOWED = [
 ];
 
 export function isClinicalProxyDeletePath(path: string) {
-  return /^admin\/(schedules|reception-shifts|triage-rules|departments)\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(
+  return /^admin\/(schedules|reception-shifts|nurse-shifts|triage-rules|departments)\/[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i.test(
     path
   );
 }
