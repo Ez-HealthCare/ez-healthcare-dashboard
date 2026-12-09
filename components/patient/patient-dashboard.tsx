@@ -222,6 +222,7 @@ export function PatientDashboard({ tab }: { tab: string }) {
                 <VisitDeclaration
                   key={`declaration:${visit.data.visitId}`}
                   visitId={visit.data.visitId}
+                  status={visit.data.status}
                 />
               )}
               <section className={styles.quickLinks} aria-label="Truy cập nhanh">

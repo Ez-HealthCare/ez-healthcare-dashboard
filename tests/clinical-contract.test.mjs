@@ -5,7 +5,6 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { HttpError } from "../lib/api/http.ts";
 import { clinicalErrorMessage } from "../lib/clinical-error.ts";
-import { news2Preview } from "../lib/news2-preview.ts";
 import { FAST_RED_FLAG_REASON, NURSE_CASES } from "../lib/constants/nurse.ts";
 import { http } from "../lib/api/http.ts";
 import { clinicalService } from "../services/clinical.service.ts";
@@ -155,53 +154,13 @@ test("nurse triage endpoint passes the BFF and requires intake before assignment
   assert.match(patient, /next.destination.name/);
 });
 
-test("NEWS2 preview covers incomplete inputs, risk thresholds, and red flags", () => {
-  const normal = {
-    respiratoryRate: 16,
-    spo2: 98,
-    bloodPressureSystolic: 120,
-    heartRate: 75,
-    temperature: 37,
-  };
-  assert.deepEqual(news2Preview({}), { score: null, risk: null });
-  assert.deepEqual(news2Preview({ spo2: null }), { score: null, risk: null });
-  assert.deepEqual(news2Preview({ spo2: 85 }), { score: null, risk: "HIGH" });
-  assert.deepEqual(news2Preview(normal), { score: 0, risk: "LOW" });
-  assert.deepEqual(news2Preview({ ...normal, respiratoryRate: 24, heartRate: 120 }), {
-    score: 4,
-    risk: "LOW",
-  });
-  assert.deepEqual(news2Preview({ ...normal, respiratoryRate: 25, heartRate: 120 }), {
-    score: 5,
-    risk: "MEDIUM",
-  });
-  assert.deepEqual(news2Preview({ ...normal, respiratoryRate: 25, heartRate: 135 }), {
-    score: 6,
-    risk: "MEDIUM",
-  });
-  assert.deepEqual(
-    news2Preview({ ...normal, respiratoryRate: 25, heartRate: 135, temperature: 38.5 }),
-    { score: 7, risk: "HIGH" }
-  );
-  assert.deepEqual(news2Preview({ ...normal, spo2: 85 }), { score: 3, risk: "HIGH" });
-  assert.deepEqual(news2Preview({ ...normal, bloodPressureSystolic: 80 }), {
-    score: 3,
-    risk: "HIGH",
-  });
-  assert.deepEqual(news2Preview({ ...normal, spo2: 90 }), { score: 3, risk: "LOW" });
-  assert.deepEqual(news2Preview({ ...normal, bloodPressureSystolic: 90 }), {
-    score: 3,
-    risk: "LOW",
-  });
-});
-
 test("N08: four pilot samples keep structured symptoms consistent with routing", () => {
   assert.equal(NURSE_CASES.length, 4);
   const expected = [
-    ["P.105", 120, 80, 84, 38, 96, 20, "3 ngày trước", "Vừa", "3 ngày"],
-    ["P.105", 115, 75, 82, 37.8, 95, 19, "hơn 3 tuần trước", "Nặng", "1 tháng"],
-    ["P.103", 165, 100, 88, 36.8, 98, 16, "sáng nay", "Vừa", "vài ngày"],
-    ["P.106", 135, 85, 90, 37.2, 98, 18, "đột ngột 2 giờ trước", "Nặng", "2 giờ"],
+    ["P.105", 120, 80, 84, 38, 96, 20, "3 ngày trước", "Vừa"],
+    ["P.105", 115, 75, 82, 37.8, 95, 19, "hơn 3 tuần trước", "Nặng"],
+    ["P.103", 165, 100, 88, 36.8, 98, 16, "sáng nay", "Vừa"],
+    ["P.106", 135, 85, 90, 37.2, 98, 18, "đột ngột 2 giờ trước", "Nặng"],
   ];
   const complaints = [
     "Ho khạc đờm vàng, sốt, thở rít bỏng rát sau xương ức",
@@ -222,16 +181,15 @@ test("N08: four pilot samples keep structured symptoms consistent with routing",
           "respiratoryRate",
           "symptomOnset",
           "symptomSeverity",
-          "symptomDuration",
         ].map((key) => intake[key]),
       ],
       expected[index]
     );
+    assert.equal(Object.hasOwn(intake, "symptomDuration"), false);
     assert.equal(intake.chiefComplaint, complaints[index]);
     assert.equal(intake.isRedFlag, false);
     assert.equal(intake.noCurrentSymptoms, false);
     assert.ok(intake.symptomCodes.length > 0);
-    assert.ok(news2Preview(intake).score < 7);
   });
   assert.deepEqual(NURSE_CASES[2].intake.symptomCodes, ["SYM_BP_RECHECK"]);
 });
@@ -317,6 +275,8 @@ test("clinical BFF is allowlisted and preserves idempotency keys", async () => {
     true
   );
   assert.equal(isClinicalProxyPath("paraclinical/worklist"), true);
+  assert.equal(isClinicalProxyPath("paraclinical/11111111-1111-4111-8111-111111111111/start"), true);
+  assert.equal(isClinicalProxyPath("paraclinical/11111111-1111-4111-8111-111111111111/start/extra"), false);
   assert.equal(
     isClinicalProxyPath("paraclinical/11111111-1111-4111-8111-111111111111/result/extra"),
     false
@@ -532,4 +492,3 @@ test("Admin DELETE allowlist admits only existing schedule/shift/rule removals",
   ])
     assert.equal(isClinicalProxyDeletePath(path), false);
 });
-

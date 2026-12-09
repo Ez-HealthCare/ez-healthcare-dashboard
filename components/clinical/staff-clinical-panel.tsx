@@ -27,7 +27,6 @@ import { FAST_RED_FLAG_REASON, NURSE_CASES } from "@/lib/constants/nurse";
 import { useReceptionLive } from "@/hooks/use-reception-live";
 import { clinicalActions, useClinicalData } from "@/hooks/use-clinical";
 import { clinicalErrorMessage } from "@/lib/clinical-error";
-import { news2Preview } from "@/lib/news2-preview";
 import type { IntakeInput, ReceptionVisit } from "@/lib/types/clinical";
 import styles from "./staff-clinical-panel.module.css";
 import nurseStyles from "./nurse-workspace.module.css";
@@ -100,7 +99,9 @@ function NursePanelContent({
   const [submitting, setSubmitting] = useState(false);
   const [form] = Form.useForm<IntakeInput>();
   const values = Form.useWatch([], form);
-  const preview = news2Preview(values || {});
+  const criticalVital =
+    (values?.spo2 != null && values.spo2 < 90) ||
+    (values?.bloodPressureSystolic != null && values.bloodPressureSystolic < 90);
   const reloadAssignment = async () => {
     if (!assigning || reviewLoading) return;
     const request = ++assignmentRequest.current;
@@ -211,10 +212,6 @@ function NursePanelContent({
           row.nurseDeclaration?.symptomOnset ??
           row.patientDeclaration?.symptomOnset ??
           row.symptomOnset,
-        symptomDuration:
-          row.nurseDeclaration?.symptomDuration ??
-          row.patientDeclaration?.symptomDuration ??
-          row.symptomDuration,
         symptomSeverity:
           row.nurseDeclaration?.symptomSeverity ??
           row.patientDeclaration?.symptomSeverity ??
@@ -658,42 +655,14 @@ function NursePanelContent({
                     </p>
                   )}
                 </details>
-                <div aria-live="polite" className={nurseStyles.clinicalPreview}>
-                  <Tag
-                    color={
-                      preview.risk === "HIGH"
-                        ? "red"
-                        : preview.risk === "MEDIUM"
-                          ? "orange"
-                          : preview.risk === "LOW"
-                            ? "green"
-                            : "default"
-                    }
-                  >
-                    Điểm sinh hiệu tham khảo (5 thông số): {preview.score ?? "chưa đủ dữ liệu"}
-                    {preview.risk &&
-                      ` · ${preview.risk === "HIGH" ? "Cảnh báo cao" : preview.risk === "MEDIUM" ? "Cần chú ý" : "Theo ngưỡng phần mềm"}`}
-                  </Tag>
-                  <p>
-                    Đây là tổng điểm tham khảo từ nhịp thở, SpO₂, huyết áp tâm thu, mạch và nhiệt
-                    độ; chưa phải NEWS2 đầy đủ.
-                  </p>
-                  <details>
-                    <summary>NEWS2 là gì?</summary>
-                    <p>
-                      NEWS2 là thang cảnh báo sớm tình trạng người bệnh diễn biến nặng. Thang đầy đủ
-                      còn đánh giá ý thức/lú lẫn mới xuất hiện và việc sử dụng oxy bổ sung. Điểm ở
-                      đây chưa có hai dữ liệu đó, không thay thế đánh giá trực tiếp và không dùng để
-                      chẩn đoán bệnh hoặc chọn chuyên khoa.
-                    </p>
-                    <a
-                      href="https://www.rcp.ac.uk/resources/national-early-warning-score-news-2/"
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      Tài liệu NEWS2 của Royal College of Physicians
-                    </a>
-                  </details>
+                <div>
+                  {criticalVital && (
+                    <Alert
+                      type="error"
+                      showIcon
+                      title="Sinh hiệu vượt ngưỡng cảnh báo: hệ thống sẽ chuyển cấp cứu khi lưu sàng lọc."
+                    />
+                  )}
                   <Form.Item name="isRedFlag" valuePropName="checked">
                     <Checkbox>Dấu hiệu F.A.S.T (Đột quỵ não cấp)</Checkbox>
                   </Form.Item>
@@ -703,13 +672,6 @@ function NursePanelContent({
                       showIcon
                       role="alert"
                       title="Dấu hiệu F.A.S.T tích cực: Hệ thống sẽ chuyển ngay sang Cấp cứu STAT P.001 khi Lưu"
-                    />
-                  )}
-                  {preview.risk === "HIGH" && (
-                    <Alert
-                      type="error"
-                      showIcon
-                      title="Nguy cơ cao — điều phối cấp cứu STAT P.001 khi lưu"
                     />
                   )}
                 </div>
@@ -817,9 +779,6 @@ function NursePanelContent({
                       { value: "Nặng", label: "Nặng" },
                     ]}
                   />
-                </Form.Item>
-                <Form.Item name="symptomDuration" label="Thời gian triệu chứng">
-                  <Input />
                 </Form.Item>
                 <Form.Item
                   name="isPregnant"

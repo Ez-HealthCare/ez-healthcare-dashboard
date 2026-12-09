@@ -63,7 +63,6 @@ export function NurseSymptoms({
         symptomCodes: values.symptomCodes ?? [],
         noCurrentSymptoms: !!values.noCurrentSymptoms,
         symptomOnset: values.symptomOnset,
-        symptomDuration: values.symptomDuration,
         symptomSeverity: values.symptomSeverity,
         patientNote: values.patientNote,
         completed: false,
@@ -118,8 +117,8 @@ export function NurseSymptoms({
                   .join(", ") || "Chưa chọn triệu chứng"}
           </p>
           <p>
-            Khởi phát: {draft.symptomOnset || "Chưa khai"} · Diễn biến:{" "}
-            {draft.symptomDuration || "Chưa khai"} · Mức độ: {draft.symptomSeverity || "Chưa khai"}
+            Khởi phát: {draft.symptomOnset || "Chưa khai"} · Mức độ:{" "}
+            {draft.symptomSeverity || "Chưa khai"}
           </p>
           <p>{draft.patientNote}</p>
         </>

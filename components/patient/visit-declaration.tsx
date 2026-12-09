@@ -6,11 +6,19 @@ import { clinicalActions, useClinicalData } from "@/hooks/use-clinical";
 import { formatDateTime } from "@/lib/display-format";
 import { clinicalErrorMessage } from "@/lib/clinical-error";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
-import type { SymptomDeclaration } from "@/lib/types/clinical";
+import { isFinalVisit } from "@/lib/visit-status";
+import type { SymptomDeclaration, VisitStatus } from "@/lib/types/clinical";
 import styles from "./patient-journey.module.css";
 import declarationStyles from "./visit-declaration.module.css";
 
-export function VisitDeclaration({ visitId }: { visitId: string }) {
+export function VisitDeclaration({ visitId, status }: { visitId: string; status: VisitStatus }) {
+  // The completed visit's guidance already links to its record; no locked intake form is needed.
+  if (isFinalVisit(status)) return null;
+  // Isolate revisions, drafts and in-flight feedback even when callers reuse this component.
+  return <VisitDeclarationForm key={visitId} visitId={visitId} />;
+}
+
+function VisitDeclarationForm({ visitId }: { visitId: string }) {
   const data = useClinicalData(() => clinicalActions.visitSymptoms(visitId), 5_000, true);
   const options = useClinicalData(clinicalActions.symptomOptions, 60_000);
   const [form] = Form.useForm<SymptomDeclaration>();
@@ -199,10 +207,7 @@ export function VisitDeclaration({ visitId }: { visitId: string }) {
           </Form.Item>
           <div className={declarationStyles.detailsGrid}>
             <Form.Item name="symptomOnset" label="Bắt đầu từ khi nào?">
-              <Input maxLength={100} />
-            </Form.Item>
-            <Form.Item name="symptomDuration" label="Thời gian / diễn biến">
-              <Input maxLength={100} />
+              <Input maxLength={100} placeholder="Ví dụ: sáng nay, khoảng 3 ngày trước" />
             </Form.Item>
             <Form.Item name="symptomSeverity" label="Mức độ ảnh hưởng">
               <Input maxLength={50} />

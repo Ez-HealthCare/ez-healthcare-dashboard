@@ -18,7 +18,7 @@ const ALLOWED = [
   /^visits\/queue\/[A-Za-z0-9.-]+$/,
   /^visits\/[0-9a-f-]+(\/.*)?$/i,
   /^departments$/,
-  /^paraclinical\/[0-9a-f-]+\/result$/i,
+  /^paraclinical\/[0-9a-f-]+\/(result|start)$/i,
   /^users\/me\/profile$/,
   /^users\/audit\/national-id\/[A-Za-z0-9-]+$/,
   /^visits\/reception\/walk-in$/,

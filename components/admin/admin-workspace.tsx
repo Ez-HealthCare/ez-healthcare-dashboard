@@ -2265,13 +2265,15 @@ function AdminSettingsSection() {
 
           <div className={styles.configCard}>
             <Title level={4} style={{ marginTop: 0 }}>
-              3. Động Cơ Sàng Lọc Lâm Sàng (NEWS2 & F.A.S.T)
+              3. Cảnh báo và điều kiện sàng lọc
             </Title>
-            <p style={{ color: "#64748b" }}>Phân tầng rủi ro tự động theo chuẩn y tế quốc tế:</p>
+            <p style={{ color: "#64748b" }}>
+              Các cảnh báo và điều kiện đang được hệ thống kiểm tra:
+            </p>
             <ul style={{ lineHeight: "1.8", color: "#334155" }}>
               <li>
-                <strong>Điểm NEWS2 ≥ 7 hoặc Cờ đỏ F.A.S.T:</strong> Tự động điều phối khẩn sang
-                buồng Cấp cứu P.001.
+                <strong>Cờ đỏ F.A.S.T hoặc sinh hiệu vượt ngưỡng cảnh báo:</strong> Tự động điều
+                phối khẩn sang buồng Cấp cứu P.001.
               </li>
               <li>
                 <strong>Chống chỉ định bức xạ:</strong> Tự động chặn chụp X-quang P.302 đối với bệnh

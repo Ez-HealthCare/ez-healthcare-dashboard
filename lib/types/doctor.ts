@@ -17,7 +17,6 @@ export interface VisitDossier {
   status: VisitStatus;
   chiefComplaint?: string;
   symptomOnset?: string;
-  symptomDuration?: string;
   symptomSeverity?: string | number;
   createdAt: string;
   updatedAt?: string;

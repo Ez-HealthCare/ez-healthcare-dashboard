@@ -117,11 +117,6 @@ export interface EtaPerformanceReport {
 
 export interface TriageRiskReport {
   totalVitals: number;
-  riskTiers: {
-    low: { count: number; percentage: number };
-    medium: { count: number; percentage: number };
-    high: { count: number; percentage: number };
-  };
   redFlags: {
     count: number;
     percentage: number;

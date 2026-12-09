@@ -459,66 +459,13 @@ export function AdminAnalyticsSection() {
               className={styles.sectionTitle}
               style={{ marginTop: 0, marginBottom: 4 }}
             >
-              Phân Tầng Nguy Cơ Lâm Sàng (NEWS2 Score & Cờ Đỏ Cấp Cứu)
+              Cảnh báo cấp cứu đã ghi nhận
             </Title>
             <p style={{ color: "#64748b", fontSize: 13, marginBottom: 16 }}>
-              Tổng hợp phân tầng nguy cơ của bệnh nhân từ quy trình ghi nhận sinh hiệu trước khám.
+              Tổng hợp các lượt có cờ đỏ được ghi nhận khi sàng lọc trước khám.
             </p>
 
-            <div className={styles.analyticsGrid}>
-              <div className={styles.metricCard}>
-                <div style={{ fontSize: 13, color: "#64748b", marginBottom: 12 }}>
-                  Phân Tầng Nguy Cơ NEWS2
-                </div>
-                <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-                  <div>
-                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
-                      <span>Nguy cơ Thấp (NEWS2: 0 - 4):</span>
-                      <strong>
-                        {triage?.riskTiers.low.count || 0} ({triage?.riskTiers.low.percentage || 0}
-                        %)
-                      </strong>
-                    </div>
-                    <Progress
-                      percent={triage?.riskTiers.low.percentage || 0}
-                      strokeColor="#059669"
-                      size="small"
-                      showInfo={false}
-                    />
-                  </div>
-                  <div>
-                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
-                      <span>Nguy cơ Trung Bình (NEWS2: 5 - 6):</span>
-                      <strong>
-                        {triage?.riskTiers.medium.count || 0} (
-                        {triage?.riskTiers.medium.percentage || 0}%)
-                      </strong>
-                    </div>
-                    <Progress
-                      percent={triage?.riskTiers.medium.percentage || 0}
-                      strokeColor="#f59e0b"
-                      size="small"
-                      showInfo={false}
-                    />
-                  </div>
-                  <div>
-                    <div style={{ display: "flex", justifyContent: "space-between", fontSize: 13 }}>
-                      <span>Nguy cơ Cao (NEWS2 ≥ 7):</span>
-                      <strong>
-                        {triage?.riskTiers.high.count || 0} (
-                        {triage?.riskTiers.high.percentage || 0}%)
-                      </strong>
-                    </div>
-                    <Progress
-                      percent={triage?.riskTiers.high.percentage || 0}
-                      strokeColor="#dc2626"
-                      size="small"
-                      showInfo={false}
-                    />
-                  </div>
-                </div>
-              </div>
-
+            <div>
               <div className={styles.metricCard}>
                 <div style={{ fontSize: 13, color: "#64748b", marginBottom: 12 }}>
                   Cờ Đỏ Cấp Cứu (STAT Red Flags)

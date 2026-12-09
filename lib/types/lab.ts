@@ -16,6 +16,10 @@ export interface LabWorkItem {
   doctorNotes?: string;
   prerequisiteStepId?: string | null;
   prerequisiteStatus?: string | null;
+  canStart: boolean;
+  startedAt?: string | null;
+  startedBy?: { id: string; name?: string } | null;
+  blockedReason?: string | null;
   canSubmitResult: boolean;
 }
 
@@ -33,4 +37,15 @@ export interface LabSubmitResponse {
   stepStatus: string;
   remainingDiagnosticSteps: number;
   autoRecallTriggered: boolean;
+  approvedAt?: string;
+  replayed?: boolean;
+  recovered?: boolean;
+}
+
+export interface LabStartResponse {
+  stepId: string;
+  status: string;
+  startedAt: string;
+  startedById: string;
+  replayed: boolean;
 }

@@ -463,11 +463,7 @@ export function DoctorWorkbench({
                         </strong>
                       </div>
                       <div className={styles.tags}>
-                        {[
-                          dossier.data?.symptomOnset,
-                          dossier.data?.symptomDuration,
-                          dossier.data?.symptomSeverity,
-                        ]
+                        {[dossier.data?.symptomOnset, dossier.data?.symptomSeverity]
                           .filter((value) => value !== undefined && value !== "")
                           .map((value, i) => (
                             <Tag key={i}>{String(value)}</Tag>

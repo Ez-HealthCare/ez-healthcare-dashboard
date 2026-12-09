@@ -353,7 +353,7 @@ export function NurseOverview({
                     <h3>{active.chiefComplaint || "Chưa ghi nhận"}</h3>
                   </div>
                   <div className={styles.tags}>
-                    {[active.symptomOnset, active.symptomDuration, active.symptomSeverity]
+                    {[active.symptomOnset, active.symptomSeverity]
                       .filter(Boolean)
                       .map((value, i) => (
                         <span key={i} className={styles.pill}>
@@ -410,8 +410,8 @@ export function NurseOverview({
           <div className={styles.safety}>
             <h2>An toàn phân luồng</h2>
             <p>
-              Kiểm tra dấu hiệu nguy cấp và cảnh báo NEWS2. Ca đã chuyển cấp cứu không được phân vào
-              phòng khám thường.
+              Kiểm tra dấu hiệu nguy cấp và đối chiếu trực tiếp với người bệnh. Ca đã chuyển cấp cứu
+              không được phân vào phòng khám thường.
             </p>
           </div>
         </aside>

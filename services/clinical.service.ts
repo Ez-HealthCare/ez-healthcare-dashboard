@@ -1,4 +1,9 @@
-import type { LabWorkItem, LabResultInput, LabSubmitResponse } from "@/lib/types/lab";
+import type {
+  LabWorkItem,
+  LabResultInput,
+  LabStartResponse,
+  LabSubmitResponse,
+} from "@/lib/types/lab";
 import type { VisitSymptoms, SymptomDeclaration, TriageRecommendation } from "@/lib/types/clinical";
 import { http } from "@/lib/api/http";
 import type { ReceptionRecordsPage } from "@/lib/types/reception";
@@ -134,6 +139,8 @@ export const clinicalService = {
     http
       .get<LabWorkItem[]>(path("paraclinical/worklist"), { params: { departmentCode, completed } })
       .then((r) => r.data),
+  startLabExecution: (stepId: string) =>
+    http.post<LabStartResponse>(path(`paraclinical/${stepId}/start`)).then((r) => r.data),
   submitLabResult: (stepId: string, input: LabResultInput) =>
     http
       .post<LabSubmitResponse>(path("paraclinical/" + stepId + "/result"), input)

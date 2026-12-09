@@ -18,7 +18,6 @@ export interface SymptomDeclaration {
   symptomCodes: string[];
   noCurrentSymptoms: boolean;
   symptomOnset?: string;
-  symptomDuration?: string;
   symptomSeverity?: string;
   patientNote?: string;
   completed: boolean;
@@ -149,7 +148,6 @@ export interface ReceptionVisit {
   };
   chiefComplaint?: string;
   symptomOnset?: string;
-  symptomDuration?: string;
   symptomSeverity?: string;
   intakeCompleted: boolean;
   isPriority: boolean;
@@ -239,7 +237,6 @@ export interface IntakeInput {
   spo2: number;
   respiratoryRate: number;
   symptomOnset?: string;
-  symptomDuration?: string;
   symptomSeverity?: string;
   allergies?: string[];
   weightKg?: number;
