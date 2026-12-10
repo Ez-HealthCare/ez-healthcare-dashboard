@@ -9,7 +9,7 @@ import { useState } from "react";
 import { useAdminMutation, useAdminSessionState } from "@/hooks/use-admin-interaction";
 import { AdminFormModal } from "./admin-form-modal";
 import { useAdminRouteTab } from "@/hooks/use-admin-route-tab";
-import { isPastAdminShift, adminShiftPhase } from "@/lib/admin-schedule";
+import { isPastAdminDate, isPastAdminShift, adminShiftPhase } from "@/lib/admin-schedule";
 import { useIdentity } from "@/hooks/use-auth-session";
 import {
   Alert,
@@ -1910,7 +1910,11 @@ function AdminSchedulesSection() {
             label="Ngày trực"
             rules={[{ required: true, message: "Vui lòng chọn ngày trực" }]}
           >
-            <DatePicker style={{ width: "100%" }} format="DD/MM/YYYY" />
+            <DatePicker
+              style={{ width: "100%" }}
+              format="DD/MM/YYYY"
+              disabledDate={(date) => isPastAdminDate(date.format("YYYY-MM-DD"))}
+            />
           </Form.Item>
 
           <Form.Item
@@ -2006,7 +2010,11 @@ function AdminSchedulesSection() {
             label="Ngày trực"
             rules={[{ required: true, message: "Vui lòng chọn ngày trực" }]}
           >
-            <DatePicker style={{ width: "100%" }} format="DD/MM/YYYY" />
+            <DatePicker
+              style={{ width: "100%" }}
+              format="DD/MM/YYYY"
+              disabledDate={(date) => isPastAdminDate(date.format("YYYY-MM-DD"))}
+            />
           </Form.Item>
 
           <Form.Item

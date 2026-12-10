@@ -21,7 +21,7 @@ import { formatDate, formatDateTime } from "@/lib/display-format";
 import { adminShiftPhase } from "@/lib/admin-schedule";
 import { useAdminData, adminActions } from "@/hooks/use-admin";
 import { adminErrorText } from "@/lib/admin-error";
-import { isPastAdminShift } from "@/lib/admin-schedule";
+import { isPastAdminDate, isPastAdminShift } from "@/lib/admin-schedule";
 import {
   servicePoints,
   type ServicePoint,
@@ -639,7 +639,11 @@ export function ServicePointManager({
             />
           </Form.Item>
           <Form.Item name="shiftDate" label="Ngày trực" rules={[{ required: true }]}>
-            <DatePicker format="DD/MM/YYYY" className={styles.date} />
+            <DatePicker
+              format="DD/MM/YYYY"
+              className={styles.date}
+              disabledDate={(date) => isPastAdminDate(date.format("YYYY-MM-DD"))}
+            />
           </Form.Item>
           <Form.Item name="shiftType" label="Ca trực" rules={[{ required: true }]}>
             <Select

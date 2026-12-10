@@ -36,3 +36,9 @@ export function adminShiftPhase(day: string, type: string, now = new Date()): st
       ? "Đã kết thúc"
       : "Trong ca";
 }
+
+/** Compare date-only values against the hospital calendar, never the browser timezone. */
+export function isPastAdminDate(day: string, now = new Date()): boolean {
+  const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" }).format(now);
+  return day < today;
+}

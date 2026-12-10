@@ -9,6 +9,7 @@ const API_URL = (
 ).replace(/\/$/, "");
 
 const ALLOWED = [
+  /^visits\/reception\/desk(\/(pause|resume))?$/,
   /^paraclinical\/worklist$/,
   /^visits\/me\/reception-live$/,
   /^visits\/triage\/(queue|history|desk|desk\/availability)$/,

@@ -101,6 +101,7 @@ export interface DiagnosticResult {
   resultId: string;
   stepId: string;
   serviceName: string;
+  resultSummary?: string;
   quantitativeValues?: Record<string, unknown>;
   findings?: string;
   isPanicValue: boolean;

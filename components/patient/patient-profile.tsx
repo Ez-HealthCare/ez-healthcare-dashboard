@@ -4,7 +4,7 @@ import { formatDate } from "@/lib/display-format";
 import { useRef, useState } from "react";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { clinicalErrorMessage } from "@/lib/clinical-error";
-import { Alert, Button, Form, Input, Radio, Select, Spin, message } from "antd";
+import { Alert, Button, Form, Input, Radio, Select, Spin, App } from "antd";
 import { useRouter } from "next/navigation";
 import { clinicalActions, useClinicalData } from "@/hooks/use-clinical";
 import { ROUTES } from "@/lib/constants/routes";
@@ -32,7 +32,7 @@ function ProfileForm({
   onRefresh: () => Promise<void>;
 }) {
   const router = useRouter();
-  const [toast, context] = message.useMessage();
+  const { message: toast } = App.useApp();
 
   const changes = useUnsavedChanges();
   const [form] = Form.useForm<UpdatePatientProfileInput>();
@@ -69,7 +69,6 @@ function ProfileForm({
 
   return (
     <div className={styles.profilePage}>
-      {context}
       <ProfileHeading />
       {loadError && (
         <Alert

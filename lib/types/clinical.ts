@@ -181,6 +181,7 @@ export interface ClinicQueueItem {
 }
 
 export interface ClinicQueue {
+  acceptingNewPatients?: boolean;
   departmentCode: string;
   departmentName: string;
   queueLength: number;

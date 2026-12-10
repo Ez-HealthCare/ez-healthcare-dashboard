@@ -14,7 +14,7 @@ import {
 } from "@/lib/doctor-navigation";
 import { useRef, useState } from "react";
 import Image from "next/image";
-import { Alert, Button, Empty, Input, Popconfirm, Select, Skeleton, Tag, message } from "antd";
+import { Alert, Button, Empty, Input, Popconfirm, Select, Skeleton, Tag, App } from "antd";
 import { StaffWorkspaceShell } from "@/components/layout/staff-workspace-shell";
 import { useIdentity } from "@/hooks/use-auth-session";
 import { useReceptionLive } from "@/hooks/use-reception-live";
@@ -52,7 +52,12 @@ export function DoctorWorkspace({ section = "" }: { section?: string }) {
               <span>Phòng khám được phân công</span>
               {rooms.data?.length === 1 && room ? (
                 <strong className={styles.assignedRoom}>
-                  {room.code} · {room.name} <span>{shiftLabel(room.shiftType)}</span>
+                  {room.code} · {room.name}{" "}
+                  <span>
+                    {room.acceptingNewPatients === false
+                      ? "Đã hết ca · Chỉ hoàn tất lượt đang khám"
+                      : shiftLabel(room.shiftType || "")}
+                  </span>
                 </strong>
               ) : (
                 <Select
@@ -65,7 +70,7 @@ export function DoctorWorkspace({ section = "" }: { section?: string }) {
                   }}
                   options={(rooms.data || []).map((item) => ({
                     value: item.code,
-                    label: `${item.code} · ${item.name} · ${shiftLabel(item.shiftType)}`,
+                    label: `${item.code} · ${item.name} · ${item.acceptingNewPatients === false ? "Hoàn tất lượt đang khám" : shiftLabel(item.shiftType || "")}`,
                   }))}
                 />
               )}
@@ -98,7 +103,13 @@ export function DoctorWorkspace({ section = "" }: { section?: string }) {
   );
 }
 
-function DoctorRoom({ room, section }: { room: { code: string; name: string }; section: string }) {
+function DoctorRoom({
+  room,
+  section,
+}: {
+  room: { code: string; name: string; acceptingNewPatients?: boolean };
+  section: string;
+}) {
   const router = useRouter();
   const user = useIdentity();
   const queue = useClinicalData(() => clinicalActions.roomQueue(room.code));
@@ -116,7 +127,7 @@ function DoctorRoom({ room, section }: { room: { code: string; name: string }; s
   const lock = useRef(false);
   const [actionError, setActionError] = useState("");
   const [completion, setCompletion] = useState<DoctorCompletion>();
-  const [toast, context] = message.useMessage();
+  const { message: toast } = App.useApp();
   const rows = queue.data?.queue || [];
   const resultsOnly = section === "results";
   const showQueue = view === "dashboard" || resultsOnly;
@@ -132,6 +143,9 @@ function DoctorRoom({ room, section }: { room: { code: string; name: string }; s
   );
   const roomOccupied = rows.some((item) => item.status === "IN_EXAMINATION");
   const waiting = rows.filter((item) => item.status === "CLINIC_WAITING");
+  const readyToCall = waiting.filter((item) => !!item.clinicArrivedAt);
+  const acceptingNewPatients =
+    room.acceptingNewPatients !== false && queue.data?.acceptingNewPatients !== false;
   const visible = contextRows.filter((item) => {
     const matches = `${item.patientName} ${item.clinicTicketNumber} ${item.hallTicketNumber}`
       .toLocaleLowerCase("vi-VN")
@@ -194,7 +208,6 @@ function DoctorRoom({ room, section }: { room: { code: string; name: string }; s
               : "Bàn khám";
   return (
     <div className={styles.workspace} data-section={resultsOnly ? "results" : "board"}>
-      {context}
       <div className={styles.breadcrumb}>
         Bác sĩ › {room.code} · {room.name} › <strong>{title}</strong>
       </div>
@@ -207,13 +220,17 @@ function DoctorRoom({ room, section }: { room: { code: string; name: string }; s
           <Button disabled={busy} onClick={() => void queue.refresh()}>
             ↻ Làm mới
           </Button>
+
           {view === "dashboard" && !completion && (
             <Button
               type="primary"
               loading={busy}
-              disabled={!waiting.length || roomOccupied}
+              disabled={!acceptingNewPatients || !readyToCall.length || roomOccupied}
+              aria-describedby={
+                waiting.length && !readyToCall.length ? "clinic-arrival-guidance" : undefined
+              }
               onClick={() => {
-                const next = waiting[0];
+                const next = acceptingNewPatients ? readyToCall[0] : undefined;
                 if (next) {
                   if (next.visitId !== active?.visitId && !confirmDiscardChanges()) return;
                   setEditedPatient(undefined);
@@ -263,6 +280,14 @@ function DoctorRoom({ room, section }: { room: { code: string; name: string }; s
             }
           />
         )}
+      {!acceptingNewPatients && (
+        <Alert
+          type="info"
+          showIcon
+          title="Đã hết ca — chỉ hoàn tất lượt đang khám"
+          description="Bạn vẫn có thể hoàn tất hồ sơ bệnh nhân đang phụ trách. Không gọi hoặc nhận lượt mới; các lượt chờ sẽ do nhân viên có ca phù hợp tiếp nhận."
+        />
+      )}
       {editedPatient && !rows.some((row) => row.visitId === editedPatient.visitId) && (
         <Alert
           type="warning"
@@ -271,6 +296,15 @@ function DoctorRoom({ room, section }: { room: { code: string; name: string }; s
           description="Hồ sơ được giữ trên màn hình để bạn kiểm tra nội dung. Làm mới hồ sơ và đối chiếu trạng thái trước khi tiếp tục."
         />
       )}
+      {view === "dashboard" && !resultsOnly && waiting.length > 0 && !readyToCall.length && (
+        <Alert
+          id="clinic-arrival-guidance"
+          type="info"
+          showIcon
+          title="Chưa có người bệnh xác nhận đến phòng"
+          description="Nút Gọi sẽ mở khi người bệnh bấm “Tôi đã đến phòng khám” trong tài khoản của mình. Khi người bệnh đã đến, hướng dẫn họ xác nhận rồi làm mới hàng đợi."
+        />
+      )}{" "}
       {actionError && (
         <Alert
           type="error"
@@ -455,7 +489,7 @@ function DoctorRoom({ room, section }: { room: { code: string; name: string }; s
                       </button>
                       <div className={styles.tags}>
                         <Tag color={row.status === "IN_EXAMINATION" ? "cyan" : undefined}>
-                          {row.status === "CLINIC_WAITING" && row.clinicArrivedAt === null
+                          {row.status === "CLINIC_WAITING" && !row.clinicArrivedAt
                             ? "Đang di chuyển"
                             : DOCTOR_STATUS[row.status] || row.status}
                         </Tag>
@@ -468,6 +502,14 @@ function DoctorRoom({ room, section }: { room: { code: string; name: string }; s
                           Đã báo quay lại · {formatTime(row.returnReportedAt)}
                         </Tag>
                       )}
+                      {!resultsOnly &&
+                        ["CLINIC_WAITING", "CLINIC_CALLED"].includes(row.status) &&
+                        !row.clinicArrivedAt && (
+                          <p id={`arrival-help-${row.visitId}`} className={styles.meta}>
+                            Chưa thể gọi: người bệnh cần bấm “Tôi đã đến phòng khám” trên tài khoản
+                            của mình. Sau xác nhận, hàng đợi sẽ cập nhật; có thể bấm Làm mới.
+                          </p>
+                        )}
                       <p>{row.chiefComplaint || "Chưa ghi nhận lý do khám"}</p>
                       {row.currentDoctor && (
                         <p className={styles.meta}>
@@ -484,9 +526,13 @@ function DoctorRoom({ room, section }: { room: { code: string; name: string }; s
                               {row.status !== "RE_EXAM_CALLING" && (
                                 <Button
                                   size="small"
+                                  aria-describedby={
+                                    !row.clinicArrivedAt ? `arrival-help-${row.visitId}` : undefined
+                                  }
                                   disabled={
                                     busy ||
                                     roomOccupied ||
+                                    !row.clinicArrivedAt ||
                                     !["CLINIC_WAITING", "CLINIC_CALLED"].includes(row.status)
                                   }
                                   onClick={() =>

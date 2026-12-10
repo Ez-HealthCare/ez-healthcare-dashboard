@@ -31,12 +31,12 @@ export function StaffWorkspaceShell({
   const station =
     stationLabel ||
     (workspace === "nurse"
-      ? "Phòng sàng lọc 102"
+      ? "Khu sàng lọc"
       : workspace === "doctor"
         ? "Phòng khám bác sĩ"
         : workspace === "admin"
           ? "Trung tâm Quản trị Hệ thống"
-          : "Quầy tiếp đón 02");
+          : "Khu tiếp đón");
   const user = useIdentity();
   const notifications = useClinicalData(
     clinicalActions.notifications,

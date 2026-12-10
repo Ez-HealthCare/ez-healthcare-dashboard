@@ -20,10 +20,11 @@ import {
   Space,
   Table,
   Tag,
-  message,
+  App,
 } from "antd";
 import { DoctorWorkspace } from "@/components/doctor/doctor-workspace";
 import { FAST_RED_FLAG_REASON, NURSE_CASES } from "@/lib/constants/nurse";
+import { servicePoints } from "@/hooks/use-service-points";
 import { useReceptionLive } from "@/hooks/use-reception-live";
 import { clinicalActions, useClinicalData } from "@/hooks/use-clinical";
 import { clinicalErrorMessage } from "@/lib/clinical-error";
@@ -45,6 +46,8 @@ function NursePanelContent({
   requestedVisit: string;
 }) {
   const queue = useClinicalData(clinicalActions.triageQueue);
+  const desk = useClinicalData(servicePoints.desk);
+  const canReceiveNew = !!desk.data?.inShift && !!desk.data?.acceptingCalls && !desk.error;
   useReceptionLive(true, queue.refresh);
   const expired = useClinicalData(
     () =>
@@ -154,7 +157,7 @@ function NursePanelContent({
   }, [assigning, actionError]);
   const [assignmentDirty, setAssignmentDirty] = useState(false);
   const assignmentKey = useRef<{ fingerprint: string; key: string } | null>(null);
-  const [toast, context] = message.useMessage();
+  const { message: toast } = App.useApp();
   const [sampleModal, sampleModalContext] = Modal.useModal();
 
   const act = async (
@@ -182,6 +185,12 @@ function NursePanelContent({
   const openRequest = useRef(0);
   const openVisit = async (row: ReceptionVisit) => {
     if (row.intakeCompleted) return;
+    if (!canReceiveNew && row.visitId !== desk.data?.currentVisitId) {
+      setActionError(
+        "Bàn không nhận lượt mới. Chỉ tiếp tục bệnh nhân đang phụ trách hoặc liên hệ Admin để kiểm tra ca trực."
+      );
+      return;
+    }
     const request = ++openRequest.current;
     try {
       const source = await clinicalActions.visitSymptoms(row.visitId);
@@ -224,7 +233,6 @@ function NursePanelContent({
   };
   return (
     <>
-      {context}
       {sampleModalContext}
       {requestedVisit && !queue.loading && !selected && (
         <Alert
@@ -258,6 +266,8 @@ function NursePanelContent({
         <NurseOverview
           section={section}
           rows={queue.data || []}
+          canReceiveNew={canReceiveNew}
+          currentVisitId={desk.data?.currentVisitId}
           loading={queue.loading}
           busy={submitting}
           intakes={intakes}
@@ -446,6 +456,7 @@ function NursePanelContent({
                 />
               )}
               {!selectedUnavailable &&
+                (canReceiveNew || selected.visitId === desk.data?.currentVisitId) &&
                 !selected.intakeCompleted &&
                 (!selected.triageStartedAt || selected.intakeNeedsCompletion) &&
                 (selected.canStartTriage ||
@@ -996,9 +1007,11 @@ function NursePanelContent({
           <Form layout="vertical">
             <Form.Item
               label="Lý do chọn khác gợi ý / chọn thủ công"
+              htmlFor="assignment-override-reason"
               required={departmentCode !== suggestedDepartmentCode}
             >
               <Input.TextArea
+                id="assignment-override-reason"
                 disabled={submitting}
                 value={overrideReason}
                 maxLength={2000}

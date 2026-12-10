@@ -5,6 +5,7 @@ import { useClinicalData } from "@/hooks/use-clinical";
 import { formatDate, formatDateTime } from "@/lib/display-format";
 import { visitStatusLabel } from "@/lib/visit-status";
 import type { VisitDossier } from "@/lib/types/doctor";
+import { PatientClsResults, patientResultSteps } from "./patient-cls-results";
 import { RecordIdentifier } from "./record-identifier";
 import { PatientRefreshButton } from "../patient/patient-refresh-button";
 import { PatientIcon } from "../patient/patient-icon";
@@ -25,6 +26,7 @@ export function ReadOnlyVisitRecord({
   const dossier = useClinicalData(() => load(visitId), 8_000);
   const data = dossier.data;
   const prescription = data?.prescription;
+  const resultSteps = patientResultSteps(data?.steps);
   return (
     <section
       className={styles.section}
@@ -75,6 +77,7 @@ export function ReadOnlyVisitRecord({
           {patientView && (
             <nav className={styles.recordNavigation} aria-label="Điều hướng hồ sơ">
               <a href="#record-summary">Thông tin lượt khám</a>
+              {!!resultSteps.length && <a href="#record-results">Kết quả CLS</a>}
               {prescription && (
                 <>
                   <a href="#record-conclusion">Kết luận</a>
@@ -134,6 +137,7 @@ export function ReadOnlyVisitRecord({
           </section>
           <div className={styles.recordGrid}>
             <div className={styles.recordMain}>
+              {patientView && !!resultSteps.length && <PatientClsResults steps={resultSteps} />}
               {data.status === "COMPLETED" && !prescription && (
                 <Alert
                   type="warning"

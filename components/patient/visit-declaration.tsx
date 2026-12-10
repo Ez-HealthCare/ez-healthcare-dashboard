@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Alert, Button, Checkbox, Form, Input, Select, message } from "antd";
+import { Alert, Button, Checkbox, Form, Input, Select, App } from "antd";
 import { clinicalActions, useClinicalData } from "@/hooks/use-clinical";
 import { formatDateTime } from "@/lib/display-format";
 import { clinicalErrorMessage } from "@/lib/clinical-error";
@@ -28,7 +28,7 @@ function VisitDeclarationForm({ visitId }: { visitId: string }) {
   const [lastSaved, setLastSaved] = useState<SymptomDeclaration | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [feedback, feedbackContext] = message.useMessage();
+  const { message: feedback } = App.useApp();
   const [savingAction, setSavingAction] = useState<"draft" | "complete">();
   const mounted = useRef(false);
   useEffect(() => {
@@ -111,7 +111,6 @@ function VisitDeclarationForm({ visitId }: { visitId: string }) {
       data-visit-declaration={visitId}
       aria-label="Khai triệu chứng theo lượt khám"
     >
-      {feedbackContext}
       <div className={declarationStyles.content}>
         <div className={declarationStyles.heading}>
           <h2>Khai triệu chứng</h2>

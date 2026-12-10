@@ -129,9 +129,32 @@ export const clinicalService = {
         params: businessDate ? { businessDate } : undefined,
       })
       .then((r) => r.data),
+  receptionDesk: () =>
+    http
+      .get<{
+        code: string;
+        name: string;
+        location: string;
+        shiftDate: string;
+        shiftEndsAt: string;
+        inShift: boolean;
+        shiftType: string;
+        acceptingCalls: boolean;
+        workflowEnabled: boolean;
+      } | null>(path("visits/reception/desk"))
+      .then((r) => r.data),
+  setReceptionDeskAvailability: (accepting: boolean) =>
+    http.post(path(`visits/reception/desk/${accepting ? "resume" : "pause"}`)),
   doctorRooms: () =>
     http
-      .get<Array<{ code: string; name: string; shiftType: string }>>(path("visits/doctor/rooms"))
+      .get<
+        Array<{
+          code: string;
+          name: string;
+          shiftType: string | null;
+          acceptingNewPatients?: boolean;
+        }>
+      >(path("visits/doctor/rooms"))
       .then((r) => r.data),
   visitDossier: (visitId: string) =>
     http.get<VisitDossier>(path(`visits/${visitId}`)).then((r) => r.data),
