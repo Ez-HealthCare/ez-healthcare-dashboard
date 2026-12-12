@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { AUTH_PATHS, REFRESH_COOKIE } from "@/lib/constants/auth";
 import { cookies } from "next/headers";
 import { isUserProfile } from "@/lib/auth";
@@ -16,7 +17,9 @@ type DashboardSession =
   | { state: "refresh-required" }
   | { state: "unavailable" };
 
-export async function getDashboardSession(): Promise<DashboardSession> {
+// Request-scoped deduplication avoids calling upstream /auth/me twice
+// when both DashboardLayout and a nested workspace page check the session.
+export const getDashboardSession = cache(async (): Promise<DashboardSession> => {
   const jar = await cookies();
   const cookie = authCookieHeader(jar);
   if (!cookie) return { state: "unauthenticated" };
@@ -29,7 +32,7 @@ export async function getDashboardSession(): Promise<DashboardSession> {
   } catch {
     return { state: "unavailable" };
   }
-}
+});
 
 export async function getWorkspaceAccess(workspace: Workspace): Promise<WorkspaceAccess> {
   const session = await getDashboardSession();

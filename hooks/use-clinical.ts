@@ -10,6 +10,7 @@ export function useClinicalData<T>(load: () => Promise<T>, pollMs = 5_000, refre
   const requestId = useRef(0);
   const mounted = useRef(false);
   const pending = useRef(false);
+  const hasData = useRef(false);
   const [data, setData] = useState<T>();
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -18,7 +19,9 @@ export function useClinicalData<T>(load: () => Promise<T>, pollMs = 5_000, refre
     if (background && pending.current) return;
     pending.current = true;
     const id = ++requestId.current;
-    if (!background) {
+    // Keep existing data visible during refreshes (stale-while-revalidate) so
+    // button actions and focus refreshes do not flash full-page spinners.
+    if (!background && !hasData.current) {
       queueMicrotask(() => {
         if (mounted.current && id === requestId.current) setLoading(true);
       });
@@ -26,6 +29,7 @@ export function useClinicalData<T>(load: () => Promise<T>, pollMs = 5_000, refre
     try {
       const next = await loader.current();
       if (!mounted.current || id !== requestId.current) return;
+      hasData.current = true;
       setData(next);
       setLastUpdatedAt(new Date().toISOString());
       setError("");

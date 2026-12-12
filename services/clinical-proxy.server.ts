@@ -1,6 +1,7 @@
 import "server-only";
 import { DEFAULT_UPSTREAM_API_URL } from "@/lib/constants/api";
 import { http } from "@/lib/api/http";
+import { upstreamHttpAgent, upstreamHttpsAgent } from "@/services/upstream-agents.server";
 
 const API_URL = (
   process.env.API_URL ||
@@ -53,6 +54,8 @@ export async function proxyClinicalRequest(
     method,
     data: body || undefined,
     adapter: "http",
+    httpAgent: upstreamHttpAgent,
+    httpsAgent: upstreamHttpsAgent,
     timeout: 15_000,
     signal: AbortSignal.timeout(15_000),
     validateStatus: () => true,
