@@ -2,6 +2,8 @@ export interface LabWorkItem {
   stepId: string;
   visitId: string;
   patientName: string;
+  isPriority?: boolean;
+  priorityReason?: string | null;
   hallTicketNumber?: string;
   clinicTicketNumber?: string;
   departmentCode: string;

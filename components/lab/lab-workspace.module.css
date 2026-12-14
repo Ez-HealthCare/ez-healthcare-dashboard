@@ -434,3 +434,45 @@
     transition: none;
   }
 }
+
+.patientGroup {
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-control);
+  padding: 12px;
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.patientGroup > small {
+  color: var(--color-text-secondary);
+}
+.serviceRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px;
+  background: transparent;
+  border: 0;
+  border-radius: 8px;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+  color: inherit;
+}
+.serviceRow span {
+  overflow-wrap: anywhere;
+}
+.serviceRow:hover,
+.serviceRow[aria-pressed="true"] {
+  background: var(--color-selected);
+}
+.serviceRow:focus-visible {
+  outline: 3px solid var(--color-focus);
+  outline-offset: 2px;
+}
+.serviceRow:disabled {
+  cursor: wait;
+}

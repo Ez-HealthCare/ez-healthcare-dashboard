@@ -876,3 +876,27 @@
 .loginCard :global(.ant-input-affix-wrapper-disabled) input:-webkit-autofill {
   -webkit-text-fill-color: var(--color-text-secondary);
 }
+
+/* Affix inputs must size their inner input independently of the outer control. */
+.inputCustom:global(.ant-input-affix-wrapper) {
+  min-height: 44px;
+  height: auto;
+}
+.inputCustom:global(.ant-input-affix-wrapper) > :global(input.ant-input) {
+  height: auto;
+  min-height: 0;
+}
+.cardWrapper {
+  overflow: visible;
+}
+.leftPanel {
+  border-radius: 24px 0 0 24px;
+}
+.rightPanel {
+  border-radius: 0 24px 24px 0;
+}
+@media (max-width: 900px) {
+  .rightPanel {
+    border-radius: 24px;
+  }
+}

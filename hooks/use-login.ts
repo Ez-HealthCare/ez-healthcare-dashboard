@@ -87,7 +87,7 @@ export function useLogin(initialView: "login" | "register" = "login") {
         throw new Error("Vui lòng nhập mật khẩu.");
       }
       const rememberMe = values.remember === true;
-      await authService.login({ email, password: values.password, rememberMe });
+      await authService.login({ email, password: values.password.trim(), rememberMe });
       const user = await authService.getCurrentUser();
       router.replace(targetRouteForUser(user));
     } catch (err) {
@@ -133,7 +133,7 @@ export function useLogin(initialView: "login" | "register" = "login") {
         name: values.name.trim(),
         phone: values.phone.trim(),
         email,
-        password: values.password,
+        password: values.password.trim(),
       };
       pendingRegisterData.current = payload;
       const res = await authService.registerPatient(payload);

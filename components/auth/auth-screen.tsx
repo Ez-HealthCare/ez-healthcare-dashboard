@@ -251,6 +251,7 @@ export default function AuthScreen({
                     >
                       <Input
                         id="login_email"
+                        onBlur={(event) => form.setFieldValue("email", event.target.value.trim())}
                         type="email"
                         autoComplete="username"
                         prefix={
@@ -287,6 +288,9 @@ export default function AuthScreen({
                     >
                       <Input.Password
                         id="login_password"
+                        onBlur={(event) =>
+                          form.setFieldValue("password", event.target.value.trim())
+                        }
                         autoComplete="current-password"
                         prefix={
                           <Image
@@ -437,6 +441,7 @@ export default function AuthScreen({
                     >
                       <Input
                         id="register_email"
+                        onBlur={(event) => form.setFieldValue("email", event.target.value.trim())}
                         type="email"
                         autoComplete="username"
                         prefix={
@@ -473,6 +478,9 @@ export default function AuthScreen({
                     >
                       <Input.Password
                         id="register_password"
+                        onBlur={(event) =>
+                          form.setFieldValue("password", event.target.value.trim())
+                        }
                         autoComplete="new-password"
                         prefix={
                           <Image
@@ -514,6 +522,9 @@ export default function AuthScreen({
                     >
                       <Input.Password
                         id="register_confirm_password"
+                        onBlur={(event) =>
+                          form.setFieldValue("confirmPassword", event.target.value.trim())
+                        }
                         autoComplete="new-password"
                         prefix={
                           <Image

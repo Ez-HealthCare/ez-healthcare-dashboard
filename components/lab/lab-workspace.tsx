@@ -20,6 +20,7 @@ import { ResultDetail } from "@/components/doctor/doctor-results";
 import { clinicalActions, useClinicalData } from "@/hooks/use-clinical";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { isLaboratoryRoom } from "@/lib/constants/room-types";
+import { groupLabWorklist } from "@/lib/lab-worklist";
 import { labError } from "@/lib/lab-error";
 import { formatDateTime } from "@/lib/display-format";
 import type { LabResultInput, LabSubmitResponse, LabWorkItem } from "@/lib/types/lab";
@@ -100,6 +101,7 @@ function LabPanel({ completed }: { completed: boolean }) {
         (stage === "progress" ? item.status === "IN_PROGRESS" : item.status !== "IN_PROGRESS"))
     );
   });
+  const groups = groupLabWorklist(filtered);
   const choose = (item?: LabWorkItem) => {
     if (busy || !changes.confirmDiscard()) return;
     changes.markSaved();
@@ -214,46 +216,51 @@ function LabPanel({ completed }: { completed: boolean }) {
         <section className={styles.worklist} aria-label="Danh sách chỉ định">
           <div className={styles.listHeading}>
             <h2>{completed ? "Kết quả đã trả" : "Danh sách chỉ định"}</h2>
-            <span className={styles.count}>{filtered.length}</span>
+            <span className={styles.count}>
+              {groups.length} lượt · {filtered.length} chỉ định
+            </span>
           </div>
           {worklist.loading && !worklist.data ? (
             <Skeleton active paragraph={{ rows: 6 }} />
           ) : filtered.length ? (
             <div className={styles.list}>
-              {filtered.map((item) => (
-                <button
-                  type="button"
-                  key={item.stepId}
-                  className={styles.item}
-                  aria-pressed={selected?.stepId === item.stepId}
-                  disabled={busy}
-                  onClick={() => choose(item)}
-                >
+              {groups.map((group) => (
+                <article key={group.visitId} className={styles.patientGroup}>
                   <div className={styles.itemTop}>
-                    <strong>{item.patientName || "Chưa có tên"}</strong>
-                    <Tag
-                      color={
-                        completed ? "green" : item.status === "IN_PROGRESS" ? "cyan" : "default"
-                      }
-                    >
-                      {stateLabel(item)}
-                    </Tag>
+                    <strong>{group.patient.patientName || "Chưa có tên"}</strong>
+                    {group.priority && (
+                      <Tag color="gold">
+                        Ưu tiên
+                        {group.patient.priorityReason ? ` · ${group.patient.priorityReason}` : ""}
+                      </Tag>
+                    )}
                   </div>
-                  <span>
-                    {item.departmentCode} · {item.departmentName}
-                  </span>
-                  <span className={styles.itemTicket}>
-                    Tiếp nhận {item.hallTicketNumber || "—"}{" "}
-                    <span>Số khám {item.clinicTicketNumber || "—"}</span>
-                  </span>
-                  {item.startedBy?.name ? (
-                    <small>Thực hiện: {item.startedBy.name}</small>
-                  ) : (
-                    <small>
-                      Chỉ định: {item.createdAt ? formatDateTime(item.createdAt) : "Chưa có mốc"}
-                    </small>
-                  )}
-                </button>
+                  <small>
+                    Tiếp nhận {group.patient.hallTicketNumber || "—"} · {group.steps.length} chỉ
+                    định
+                  </small>
+                  {group.steps.map((item) => (
+                    <button
+                      type="button"
+                      key={item.stepId}
+                      className={styles.serviceRow}
+                      aria-pressed={selected?.stepId === item.stepId}
+                      disabled={busy}
+                      onClick={() => choose(item)}
+                    >
+                      <span>
+                        {item.sequenceOrder}. {item.departmentCode} · {item.departmentName}
+                      </span>
+                      <Tag
+                        color={
+                          item.status === "IN_PROGRESS" ? "cyan" : completed ? "green" : undefined
+                        }
+                      >
+                        {stateLabel(item)}
+                      </Tag>
+                    </button>
+                  ))}
+                </article>
               ))}
             </div>
           ) : (
