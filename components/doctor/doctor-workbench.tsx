@@ -142,6 +142,34 @@ export function DoctorWorkbench({
     void refreshDossier();
   }, [patient.status, refreshDossier]);
   const [notes, setNotes] = useState({ history: "", examination: "", assessment: "" });
+  const [postAssessment, setPostAssessment] = useState("");
+  const draftKey = `doctor-post-cls:${user.id}:${patient.visitId}`;
+  const [loadedDraftKey, setLoadedDraftKey] = useState("");
+  useEffect(() => {
+    if (!user.id) return;
+    let active = true;
+    queueMicrotask(() => {
+      if (!active) return;
+      try {
+        setPostAssessment(sessionStorage.getItem(draftKey) || "");
+      } catch {
+        setPostAssessment("");
+      }
+      setLoadedDraftKey(draftKey);
+    });
+    return () => {
+      active = false;
+    };
+  }, [draftKey, user.id]);
+  useEffect(() => {
+    if (loadedDraftKey !== draftKey) return;
+    try {
+      if (postAssessment) sessionStorage.setItem(draftKey, postAssessment);
+      else sessionStorage.removeItem(draftKey);
+    } catch {
+      /* Keep the editable value even if tab storage is unavailable. */
+    }
+  }, [draftKey, loadedDraftKey, postAssessment]);
   const [diagnosis, setDiagnosis] = useState("");
   const [orderNotes, setOrderNotes] = useState("");
   const [selectedOrders, setSelectedOrders] = useState<string[]>([]);
@@ -158,13 +186,19 @@ export function DoctorWorkbench({
   const [conclusionForm] = Form.useForm<ConclusionInput>();
   const [transferForm] = Form.useForm<TransferInput>();
   const revisitDate = Form.useWatch("revisitDate", conclusionForm);
-  const clinicalSummary = [
+  const initialSummary = [
     notes.history && `Bệnh sử: ${notes.history}`,
     notes.examination && `Khám thực thể: ${notes.examination}`,
     notes.assessment && `Nhận định: ${notes.assessment}`,
   ]
     .filter(Boolean)
     .join("\n\n");
+  const hasDiagnosticHistory = !!dossier.data?.steps?.some((step) => !step.isReExam);
+  const clinicalSummary = hasDiagnosticHistory
+    ? [dossier.data?.order?.doctorNotes, postAssessment && `Đánh giá sau CLS: ${postAssessment}`]
+        .filter(Boolean)
+        .join("\n\n")
+    : initialSummary;
   const titleByView = {
     clinical: "Khám lâm sàng",
     orders: "Chỉ định CLS",
@@ -268,7 +302,7 @@ export function DoctorWorkbench({
             <div className={styles.tags}>
               {dag.sortedOrder.map((code, index) => (
                 <Tag color="cyan" key={code}>
-                  {index + 1}. {code}
+                  {index + 1}. {availableOrders.find((item) => item.code === code)?.name || code}
                 </Tag>
               ))}
             </div>
@@ -289,17 +323,33 @@ export function DoctorWorkbench({
           <li>
             Khám lâm sàng{" "}
             <span>
-              {patient.status === "IN_EXAMINATION" ? "Đang khám" : "Theo trạng thái lượt khám"}
+              {hasDiagnosticHistory
+                ? "Đã khám lần đầu"
+                : patient.status === "IN_EXAMINATION"
+                  ? "Đang khám"
+                  : "Theo trạng thái lượt khám"}
             </span>
           </li>
           <li>
             Chỉ định cận lâm sàng{" "}
             <span>
               {steps.length
-                ? `${steps.filter((step) => step.status === "COMPLETED").length}/${steps.length} bước đã hoàn tất`
+                ? `${steps.filter((step) => !step.isReExam && step.status === "COMPLETED").length}/${steps.filter((step) => !step.isReExam).length} xét nghiệm đã hoàn tất`
                 : "Chưa ghi nhận chỉ định"}
             </span>
           </li>
+          {hasDiagnosticHistory && (
+            <li>
+              Khám lại sau CLS{" "}
+              <span>
+                {visitStatus === "IN_EXAMINATION"
+                  ? "Đang đánh giá kết quả"
+                  : visitStatus === "COMPLETED"
+                    ? "Đã hoàn tất"
+                    : "Chờ khám lại"}
+              </span>
+            </li>
+          )}
           <li>
             Kết luận & Đơn thuốc{" "}
             <span>{dossier.data?.prescription ? "Đã ghi nhận đơn thuốc" : "Chưa hoàn tất"}</span>
@@ -379,7 +429,11 @@ export function DoctorWorkbench({
                 <strong>Tiếp tục lượt khám</strong>
                 <p className={styles.meta}>Mở hồ sơ để ghi nhận khám và thực hiện y lệnh.</p>
               </div>
-              <Button type="primary" onClick={() => changeView("clinical")} disabled={busy}>
+              <Button
+                type="primary"
+                onClick={() => changeView(hasDiagnosticHistory ? "results" : "clinical")}
+                disabled={busy}
+              >
                 Mở hồ sơ khám bệnh
               </Button>
             </div>
@@ -426,8 +480,11 @@ export function DoctorWorkbench({
               busy={busy}
               act={act}
               onView={changeView}
-              assessment={notes.assessment}
-              onAssessment={(value) => setNotes((old) => ({ ...old, assessment: value }))}
+              assessment={postAssessment}
+              onAssessment={(value) => {
+                setPostAssessment(value);
+                markDirty();
+              }}
               canWrite={canWrite}
               canReceive={canReceive}
             />
@@ -473,49 +530,65 @@ export function DoctorWorkbench({
                         {dossier.data?.vital?.notes || "Chưa có ghi chú điều dưỡng."}
                       </p>
                     </section>
-                    <section className={styles.card}>
-                      <h2>Ghi chép khám bệnh lâm sàng của Bác sĩ</h2>
-                      <div className={styles.notesGrid}>
-                        {[
-                          ["history", "1. Bệnh sử hiện tại"],
-                          ["examination", "2. Khám thực thể"],
-                          ["assessment", "3. Nhận định lâm sàng ban đầu"],
-                        ].map(([key, label]) => (
-                          <label className={styles.field} key={key}>
-                            <span>{label}</span>
-                            <Input.TextArea
+                    {hasDiagnosticHistory ? (
+                      <section className={styles.card}>
+                        <h2>Khám lại sau CLS</h2>
+                        <p className={styles.preformatted}>
+                          {dossier.data?.order?.doctorNotes || "Chưa có ghi chép lần đầu đã lưu."}
+                        </p>
+                        <Button type="primary" onClick={() => changeView("results")}>
+                          Đánh giá kết quả & tiếp tục kết luận
+                        </Button>
+                      </section>
+                    ) : (
+                      <>
+                        {" "}
+                        <section className={styles.card}>
+                          <h2>Ghi chép khám bệnh lâm sàng của Bác sĩ</h2>
+                          <div className={styles.notesGrid}>
+                            {[
+                              ["history", "1. Bệnh sử hiện tại"],
+                              ["examination", "2. Khám thực thể"],
+                              ["assessment", "3. Nhận định lâm sàng ban đầu"],
+                            ].map(([key, label]) => (
+                              <label className={styles.field} key={key}>
+                                <span>{label}</span>
+                                <Input.TextArea
+                                  disabled={busy || !canWrite}
+                                  autoSize={{ minRows: 3, maxRows: 10 }}
+                                  showCount
+                                  maxLength={2000}
+                                  value={notes[key as keyof typeof notes]}
+                                  onChange={(event) =>
+                                    setNotes((old) => ({ ...old, [key]: event.target.value }))
+                                  }
+                                  placeholder="Nhập ghi nhận khám bệnh…"
+                                />
+                              </label>
+                            ))}
+                          </div>
+                          <p className={styles.meta}>
+                            Ghi chú được dùng khi gửi chỉ định, chuyển chuyên khoa hoặc hoàn tất
+                            khám.
+                          </p>
+                          <div className={styles.actions}>
+                            <Button
+                              type="primary"
                               disabled={busy || !canWrite}
-                              autoSize={{ minRows: 3, maxRows: 10 }}
-                              showCount
-                              maxLength={2000}
-                              value={notes[key as keyof typeof notes]}
-                              onChange={(event) =>
-                                setNotes((old) => ({ ...old, [key]: event.target.value }))
-                              }
-                              placeholder="Nhập ghi nhận khám bệnh…"
-                            />
-                          </label>
-                        ))}
-                      </div>
-                      <p className={styles.meta}>
-                        Ghi chú được dùng khi gửi chỉ định, chuyển chuyên khoa hoặc hoàn tất khám.
-                      </p>
-                      <div className={styles.actions}>
-                        <Button
-                          type="primary"
-                          disabled={busy || !canWrite}
-                          onClick={() => onView("orders")}
-                        >
-                          Tiếp tục tạo chỉ định CLS →
-                        </Button>
-                        <Button
-                          disabled={busy || !canWrite}
-                          onClick={() => changeView("conclusion")}
-                        >
-                          Kết luận không cần CLS
-                        </Button>
-                      </div>
-                    </section>
+                              onClick={() => onView("orders")}
+                            >
+                              Tiếp tục tạo chỉ định CLS →
+                            </Button>
+                            <Button
+                              disabled={busy || !canWrite}
+                              onClick={() => changeView("conclusion")}
+                            >
+                              Kết luận & kê đơn
+                            </Button>
+                          </div>
+                        </section>
+                      </>
+                    )}
                   </>
                 )}
                 {view === "orders" && (
@@ -576,7 +649,7 @@ export function DoctorWorkbench({
                       <div className={styles.orderList}>
                         {availableOrders
                           .filter((order) =>
-                            `${order.code} ${order.name}`
+                            `${order.code} ${order.name} ${order.roomCode} ${order.roomName}`
                               .toLocaleLowerCase("vi-VN")
                               .includes(orderSearch.toLocaleLowerCase("vi-VN"))
                           )
@@ -598,7 +671,8 @@ export function DoctorWorkbench({
                               <div>
                                 <strong>{order.name}</strong>
                                 <p>
-                                  {order.code}
+                                  {order.roomCode}
+                                  {order.name !== order.roomName && " · " + order.roomName}
                                   {order.floor != null ? ` · Tầng ${order.floor}` : ""}
                                   {order.badge ? ` · ${order.badge}` : ""}
                                 </p>
@@ -736,6 +810,26 @@ export function DoctorWorkbench({
                     disabled={busy || !canWrite}
                     onFinish={setPendingConclusion}
                   >
+                    {hasDiagnosticHistory && (
+                      <section className={styles.card}>
+                        <h2>Đánh giá sau CLS</h2>
+                        <details>
+                          <summary>Ghi chép trước CLS</summary>
+                          <p className={styles.preformatted}>
+                            {dossier.data?.order?.doctorNotes || "Chưa ghi nhận"}
+                          </p>
+                        </details>
+                        <Input.TextArea
+                          aria-label="Đánh giá sau CLS"
+                          value={postAssessment}
+                          onChange={(event) => {
+                            setPostAssessment(event.target.value);
+                            markDirty();
+                          }}
+                          rows={3}
+                        />
+                      </section>
+                    )}
                     <section className={styles.card}>
                       <h2>Kết luận chẩn đoán</h2>
                       <div className={styles.formGrid}>
@@ -916,10 +1010,13 @@ export function DoctorWorkbench({
               orders: selectedOrders,
               workingDiagnosis: diagnosis.trim(),
               pregnancySuspected: pregnancy,
-              doctorNotes: [clinicalSummary, orderNotes].filter(Boolean).join("\n\n"),
+              doctorNotes: [hasDiagnosticHistory ? postAssessment : clinicalSummary, orderNotes]
+                .filter(Boolean)
+                .join("\n\n"),
             });
           }, "Đã gửi chỉ định cận lâm sàng.");
           if (saved && result) {
+            setPostAssessment("");
             setOrderConfirm(false);
             setDag(result);
             setSelectedOrders([]);
@@ -964,7 +1061,7 @@ export function DoctorWorkbench({
         <ul>
           {selectedOrders.map((code) => (
             <li key={code}>
-              {code} ·{" "}
+              {availableOrders.find((order) => order.code === code)?.roomCode || code} ·{" "}
               {availableOrders.find((order) => order.code === code)?.name || "không còn khả dụng"}
             </li>
           ))}
@@ -1044,6 +1141,12 @@ export function DoctorWorkbench({
             )
           ) {
             changes.markSaved();
+            setPostAssessment("");
+            try {
+              sessionStorage.removeItem(draftKey);
+            } catch {
+              /* Storage may be disabled. */
+            }
             setPendingConclusion(undefined);
             onComplete({
               patient,

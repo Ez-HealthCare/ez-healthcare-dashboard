@@ -90,7 +90,7 @@ function LabPanel({ completed }: { completed: boolean }) {
   const row = current ?? selected;
   const filtered = (worklist.data ?? []).filter((item) => {
     const haystack =
-      `${item.patientName} ${item.visitId} ${item.hallTicketNumber} ${item.clinicTicketNumber} ${item.departmentCode} ${item.departmentName}`.toLocaleLowerCase(
+      `${item.patientName} ${item.visitId} ${item.hallTicketNumber} ${item.clinicTicketNumber} ${item.departmentCode} ${item.departmentName} ${item.serviceName ?? ""} ${item.serviceCode ?? ""}`.toLocaleLowerCase(
         "vi-VN"
       );
     return (
@@ -249,7 +249,8 @@ function LabPanel({ completed }: { completed: boolean }) {
                       onClick={() => choose(item)}
                     >
                       <span>
-                        {item.sequenceOrder}. {item.departmentCode} · {item.departmentName}
+                        {item.sequenceOrder}. {item.departmentCode} ·{" "}
+                        {item.serviceName || item.departmentName}
                       </span>
                       <Tag
                         color={
@@ -327,7 +328,7 @@ function LabPanel({ completed }: { completed: boolean }) {
                 </Tag>
               </header>
               <div className={styles.orderInfo}>
-                <h3>Chỉ định từ bác sĩ</h3>
+                <h3>{row.serviceName || "Chỉ định từ bác sĩ"}</h3>
                 <dl>
                   <div>
                     <dt>Phòng thực hiện</dt>
@@ -734,7 +735,8 @@ function LabEditor({
         <p className={styles.reviewIdentity}>
           <strong>{row.patientName}</strong>
           <br />
-          Tiếp nhận {row.hallTicketNumber} · {row.departmentCode} · Bước {row.sequenceOrder}
+          Tiếp nhận {row.hallTicketNumber} · {row.departmentCode} ·{" "}
+          {row.serviceName && row.serviceName + " · "}Bước {row.sequenceOrder}
         </p>
         {pending && <LabResultPreview value={pending} />}
         <p className={styles.hint}>

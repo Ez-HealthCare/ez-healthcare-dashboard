@@ -1,4 +1,6 @@
 export interface LabWorkItem {
+  serviceCode?: string | null;
+  serviceName?: string | null;
   stepId: string;
   visitId: string;
   patientName: string;

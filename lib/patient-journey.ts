@@ -82,6 +82,16 @@ export function patientGuidance(visit: CurrentVisit): Guidance {
       tone: "warning",
     };
   }
+  if (
+    visit.status === "HALL_WAITING" &&
+    visit.ticketStatus === "CALLED" &&
+    visit.verificationStartedAt
+  )
+    return {
+      title: "Lễ tân đang xác minh",
+      description: "Vui lòng trao đổi với nhân viên tiếp đón.",
+      tone: "info",
+    };
   if (visit.status === "HALL_WAITING" && visit.ticketStatus === "CALLED") {
     return {
       title: "Mời bạn đến quầy tiếp nhận",
@@ -125,7 +135,9 @@ export function patientStepState(status: string) {
 export function patientVisitStatus(visit: CurrentVisit) {
   if (!isFinalVisit(visit.status) && visit.ticketStatus === "EXPIRED") return "Vé hết hiệu lực";
   if (visit.status === "HALL_WAITING" && visit.ticketStatus === "CALLED")
-    return "Đã được gọi đến quầy tiếp nhận";
+    return visit.verificationStartedAt
+      ? "Đang xác minh thông tin"
+      : "Đã được gọi đến quầy tiếp nhận";
   if (visit.status === "HALL_WAITING" && visit.ticketStatus === "PAUSED")
     return "Tạm bỏ qua tại quầy";
   if (visit.status === "PARACLINICAL_PENDING") return "Chưa đủ kết quả CLS";
@@ -203,7 +215,7 @@ export function patientJourneyFocus(
     const step = working[0];
     return {
       ...base,
-      title: `Đang thực hiện: ${step.department?.name || "Chỉ định cận lâm sàng"}`,
+      title: `Đang thực hiện: ${step.serviceName || step.department?.name || "Chỉ định cận lâm sàng"}`,
       description:
         "Chỉ định đang được nhân viên y tế thực hiện hoặc xử lý. Chưa có xác nhận hoàn tất kết quả cho bước này.",
       destination: step.department,
@@ -223,7 +235,7 @@ export function patientJourneyFocus(
     const step = waiting[0];
     return {
       ...base,
-      title: `Chờ thực hiện: ${step.department?.name || "Chỉ định cận lâm sàng"}`,
+      title: `Chờ thực hiện: ${step.serviceName || step.department?.name || "Chỉ định cận lâm sàng"}`,
       description:
         "Bạn đang chờ thực hiện chỉ định này. Theo dõi hướng dẫn của nhân viên y tế tại phòng liên quan.",
       destination: step.department,

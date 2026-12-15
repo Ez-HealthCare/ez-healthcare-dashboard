@@ -1,3 +1,4 @@
+import {patientCall} from "../lib/patient-call.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -190,4 +191,21 @@ test("a ready diagnostic step shows only known room and floor information", () =
   assert.equal(directions.location.code, "P.203");
   assert.match(directions.instructions[0], /tầng 2/);
   assert.doesNotMatch(directions.instructions.join(" "), /tầng 1/);
+});
+
+test("only an active desk call shows the desk and ticket",()=>{
+ const v={...visit("HALL_WAITING","CALLED"),hallTicketNumber:"A-001",receptionDeskCode:"03"};
+ assert.match(patientCall(v).text,/A-001.*03/);
+ assert.equal(patientCall({...v,verificationStartedAt:"now"}),undefined);
+ assert.equal(patientCall({...v,ticketStatus:"PAUSED"}),undefined);
+});
+test("triage, clinic and recall banners follow the current visit only",()=>{
+ const v={...visit("TRIAGE_PENDING"),triageStartedAt:"now",hallTicketNumber:"A-001",triageDesk:{name:"Bàn 01",location:"Tầng 1"}};
+ assert.match(patientCall(v).text,/Bàn 01.*Tầng 1/);
+ assert.equal(patientCall({...v,intakeCompleted:true}),undefined);
+ const called={...v,status:"CLINIC_CALLED",clinicTicketNumber:"CL-105-01",room:{code:"P.105",name:"Hô hấp"}};
+ assert.match(patientCall(called).text,/CL-105-01.*P.105/);
+ assert.equal(patientCall({...called,status:"RE_EXAM_CALLING"}).type,"RE_EXAM_READY");
+ assert.equal(patientCall({...called,ticketStatus:"EXPIRED"}),undefined);
+ for(const status of ["CLINIC_WAITING","TEMPORARILY_ABSENT","IN_EXAMINATION","PARACLINICAL_PENDING","COMPLETED","CANCELLED"]) assert.equal(patientCall({...called,status}),undefined);
 });

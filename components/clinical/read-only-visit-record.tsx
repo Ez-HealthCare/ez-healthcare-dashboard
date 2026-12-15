@@ -267,7 +267,9 @@ export function ReadOnlyVisitRecord({
                     {data.steps.map((step) => (
                       <li key={step.stepId}>
                         <span>
-                          {step.isReExam ? "Tái khám" : step.department?.name || "Dịch vụ CLS"}
+                          {step.isReExam
+                            ? "Tái khám"
+                            : step.serviceName || step.department?.name || "Dịch vụ CLS"}
                           {step.department?.code ? ` · ${step.department.code}` : ""}
                         </span>
                         {!(data.status === "COMPLETED" && step.status === "COMPLETED") && (

@@ -31,7 +31,7 @@ export function PatientClsResults({ steps }: { steps: Step[] }) {
           <SavedResult key={step.stepId} step={step} />
         ) : (
           <section key={step.stepId} className={styles.card}>
-            <h3>{step.department?.name || "Dịch vụ cận lâm sàng"}</h3>
+            <h3>{step.serviceName || step.department?.name || "Dịch vụ cận lâm sàng"}</h3>
             <p>
               {step.status === "SKIPPED"
                 ? "Chỉ định đã được bỏ qua."
@@ -51,7 +51,7 @@ function SavedResult({ step }: { step: Step }) {
       <Alert
         type="error"
         showIcon
-        title={`Chưa tải được kết quả ${step.department?.name || "CLS"}`}
+        title={`Chưa tải được kết quả ${step.serviceName || step.department?.name || "CLS"}`}
         description="Vui lòng thử lại để xem kết quả đã lưu."
         action={<Button onClick={() => void result.refresh()}>Thử lại</Button>}
       />

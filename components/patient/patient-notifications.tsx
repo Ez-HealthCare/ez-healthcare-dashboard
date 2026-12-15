@@ -1,5 +1,6 @@
 "use client";
 
+import { ROUTES } from "@/lib/constants/routes";
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { Alert, Button, Empty, Popover, Spin, Tabs } from "antd";
@@ -16,19 +17,25 @@ import styles from "./patient-notifications.module.css";
 type Filter = "all" | "unread" | "read";
 
 export function PatientNotifications({
+  liveVersion,
+  currentVisitId,
   open,
   onOpenChange,
 }: {
+  liveVersion?: number;
+  currentVisitId?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
   const notifications = useClinicalData(
     () => clinicalActions.notificationPage({ limit: 1 }),
-    15_000
+    15_000,
+    true
   );
   const [filter, setFilter] = useState<Filter>("all");
   const [popupReady, setPopupReady] = useState(false);
-  const feed = useNotificationFeed(open, filter);
+  const feed = useNotificationFeed(open, filter, notifications.data?.items[0]?.id);
+  const signal = useRef(liveVersion);
   const scrollRoot = useRef<HTMLDivElement>(null);
   const sentinel = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState<string>();
@@ -56,8 +63,9 @@ export function PatientNotifications({
   const itemCount = feed.items.length;
   const refreshCounts = notifications.refresh;
   useEffect(() => {
-    if (open) void refreshCounts();
-  }, [open, refreshCounts]);
+    if (open || signal.current !== liveVersion) void refreshCounts();
+    signal.current = liveVersion;
+  }, [open, refreshCounts, liveVersion]);
   useEffect(() => {
     if (
       !open ||
@@ -132,6 +140,13 @@ export function PatientNotifications({
         <ul>
           {visible.map((item) => {
             const read = isRead(item);
+            const active =
+              item.visitId === currentVisitId &&
+              item.type !== "VISIT_COMPLETED" &&
+              item.type !== "VISIT_CANCELLED";
+            const isCall =
+              item.metadata?.level === "call" ||
+              ["HALL_TICKET_CALLED", "PATIENT_CALLED", "RE_EXAM_READY"].includes(item.type);
             return (
               <li key={item.id} className={styles.item} data-read={read}>
                 <span className={styles.itemIcon}>
@@ -142,20 +157,29 @@ export function PatientNotifications({
                     <h3>{item.title}</h3>
                     {!read && <span className={styles.unreadDot} aria-label="Chưa đọc" />}
                   </div>
-                  <p>{item.message}</p>
+                  <p>
+                    {isCall
+                      ? "Lời gọi đã được gửi. " +
+                        (active
+                          ? "Xem trạng thái hiện tại trên trang chủ."
+                          : "Xem lại lượt khám liên quan.")
+                      : item.message}
+                  </p>
                   <time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time>
                   <div className={styles.itemActions}>
                     {item.visitId && (
                       <Link
-                        href={patientRecordLink(item.visitId)}
+                        href={active ? ROUTES.PATIENT : patientRecordLink(item.visitId)}
                         onClick={() => {
                           if (!read) void markRead(item);
                           onOpenChange(false);
                         }}
                       >
-                        {item.type === "VISIT_COMPLETED"
-                          ? "Xem kết luận & Đơn thuốc"
-                          : "Xem lượt khám liên quan"}
+                        {active
+                          ? "Xem hành trình hiện tại"
+                          : item.type === "VISIT_COMPLETED"
+                            ? "Xem kết luận & Đơn thuốc"
+                            : "Xem lượt khám liên quan"}
                       </Link>
                     )}
                     {!read && (

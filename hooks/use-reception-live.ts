@@ -17,6 +17,14 @@ export function useReceptionLive(enabled: boolean, refresh: () => Promise<void>)
     let socket: WebSocket | undefined;
     let retry: number | undefined;
     let delay = 1_000;
+    let scheduled: number | undefined;
+    function scheduleRefresh() {
+      if (stopped || scheduled !== undefined) return;
+      scheduled = window.setTimeout(() => {
+        scheduled = undefined;
+        if (!stopped) void refresh();
+      }, 180);
+    }
 
     function reconnect() {
       if (stopped) return;
@@ -34,12 +42,16 @@ export function useReceptionLive(enabled: boolean, refresh: () => Promise<void>)
           void refresh();
         };
         socket.onmessage = (event) => {
-          if (
-            event.data === '{"type":"reception.queue.updated"}' ||
-            event.data === '{"type":"triage.queue.updated"}' ||
-            event.data === '{"type":"clinic.queue.updated"}'
-          ) {
-            void refresh();
+          try {
+            const type = JSON.parse(event.data)?.type;
+            if (
+              ["reception.queue.updated", "triage.queue.updated", "clinic.queue.updated"].includes(
+                type
+              )
+            )
+              scheduleRefresh();
+          } catch {
+            /* Ignore malformed frames. */
           }
         };
         socket.onclose = reconnect;
@@ -51,6 +63,7 @@ export function useReceptionLive(enabled: boolean, refresh: () => Promise<void>)
     void connect();
     return () => {
       stopped = true;
+      if (scheduled !== undefined) window.clearTimeout(scheduled);
       if (retry !== undefined) window.clearTimeout(retry);
       if (socket) {
         socket.onopen = null;

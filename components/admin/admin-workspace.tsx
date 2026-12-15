@@ -1,5 +1,6 @@
 "use client";
 
+import { DiagnosticCatalog } from "./diagnostic-catalog";
 import { ServicePointManager } from "./service-point-manager";
 import { servicePoints } from "@/hooks/use-service-points";
 import { ROOM_TYPE_OPTIONS, roomTypeLabel } from "@/lib/constants/room-types";
@@ -963,7 +964,7 @@ function AdminUsersSection() {
 function AdminDepartmentsSection() {
   const [tab, setTab] = useAdminRouteTab(
     "catalog.tab",
-    ["departments", "points"] as const,
+    ["departments", "points", "diagnostics"] as const,
     "departments"
   );
   return (
@@ -974,13 +975,20 @@ function AdminDepartmentsSection() {
       <Tabs
         aria-label="Danh mục quản trị"
         activeKey={tab}
-        onChange={(v) => setTab(v as "departments" | "points")}
+        onChange={(v) => setTab(v as "departments" | "points" | "diagnostics")}
         items={[
           { key: "departments", label: "Danh sách Khoa/Phòng" },
           { key: "points", label: "Điểm phục vụ" },
+          { key: "diagnostics", label: "Dịch vụ CLS" },
         ]}
       />
-      {tab === "departments" ? <AdminDepartmentCatalog /> : <ServicePointManager mode="points" />}
+      {tab === "departments" ? (
+        <AdminDepartmentCatalog />
+      ) : tab === "diagnostics" ? (
+        <DiagnosticCatalog />
+      ) : (
+        <ServicePointManager mode="points" />
+      )}
     </>
   );
 }

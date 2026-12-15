@@ -563,7 +563,10 @@ function DoctorRoom({
                                         "Đã tiếp nhận khám."
                                       )
                                     )
-                                      open(row, "clinical");
+                                      open(
+                                        row,
+                                        row.status === "RE_EXAM_CALLING" ? "results" : "clinical"
+                                      );
                                   }}
                                 >
                                   Tiếp nhận khám

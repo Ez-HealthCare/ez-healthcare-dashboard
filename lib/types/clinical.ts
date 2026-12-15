@@ -69,6 +69,9 @@ export interface TriageRecommendation {
   source: string;
 }
 export interface CurrentVisit {
+  receptionDeskCode?: string | null;
+  verificationStartedAt?: string | null;
+  triageStartedAt?: string | null;
   triageDesk?: { name: string; code: string; location: string } | null;
   stageEta?: {
     station: "triage" | "clinic";
@@ -189,6 +192,7 @@ export interface ClinicQueue {
 }
 
 export interface Department {
+  diagnosticServices?: Array<{ code: string; name: string }>;
   id: string;
   code: string;
   name: string;
@@ -208,6 +212,7 @@ export interface ReceptionPatient {
 }
 
 export interface NotificationItem {
+  metadata?: { level?: "info" | "call" | "warning" | "action"; eventKey?: string } | null;
   visitId?: string | null;
   id: string;
   type: string;

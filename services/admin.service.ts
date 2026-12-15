@@ -187,7 +187,24 @@ export interface ReceptionShiftItem {
 
 const path = (value: string) => `/clinical/${value}`;
 
+export interface DiagnosticItem {
+  id: string;
+  code: string;
+  name: string;
+  departmentId: string;
+  department: AdminDepartmentItem;
+  isActive: boolean;
+  revision: number;
+}
+export type DiagnosticInput = Pick<DiagnosticItem, "name" | "code" | "departmentId">;
 export const adminService = {
+  getDiagnostics: () =>
+    http.get<DiagnosticItem[]>(path("admin/diagnostic-services")).then((r) => r.data),
+  addDiagnostic: (data: DiagnosticInput) => http.post(path("admin/diagnostic-services"), data),
+  updateDiagnostic: (
+    id: string,
+    data: Pick<DiagnosticItem, "name" | "departmentId" | "isActive" | "revision">
+  ) => http.put(path(`admin/diagnostic-services/${id}`), data),
   getStats: () => http.get<AdminStats>(path("admin/stats")).then((r) => r.data),
 
   getUsers: (params: {

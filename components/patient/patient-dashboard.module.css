@@ -861,3 +861,33 @@
   outline: 2px solid var(--color-focus);
   outline-offset: 2px;
 }
+
+.liveCall {
+  position: sticky;
+  top: 8px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding: 14px 18px;
+  color: #064b43;
+  background: #e2f5ef;
+  border: 1px solid #72b7aa;
+  border-radius: 12px;
+  margin-bottom: 16px;
+  line-height: 1.5;
+}
+.liveCall strong {
+  flex: 1 1 200px;
+  overflow-wrap: anywhere;
+}
+.liveCall a {
+  font-weight: 600;
+  color: inherit;
+  text-decoration: underline;
+}
+.liveCall svg {
+  width: 22px;
+  height: 22px;
+}

@@ -862,13 +862,8 @@
 }
 
 /* Keep browser-saved credentials on the same neutral surface as typed text. */
-.loginCard input:autofill,
-.loginCard input:-webkit-autofill,
-.loginCard input:-webkit-autofill:hover,
-.loginCard input:-webkit-autofill:focus,
-.loginCard input:-webkit-autofill:active {
-  -webkit-box-shadow: 0 0 0 1000px white inset;
-  box-shadow: 0 0 0 1000px white inset;
+.loginCard input:global(.ant-input):is(:autofill, :-webkit-autofill) {
+  box-shadow: 0 0 0 1000px white inset !important;
   -webkit-text-fill-color: var(--color-text);
   caret-color: var(--color-text);
 }

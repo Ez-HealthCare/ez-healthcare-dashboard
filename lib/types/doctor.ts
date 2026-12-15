@@ -42,8 +42,11 @@ export interface VisitDossier {
     redFlagReason?: string;
     notes?: string;
   };
+  order?: { workingDiagnosis?: string; doctorNotes?: string };
   steps?: Array<{
     stepId: string;
+    serviceCode?: string | null;
+    serviceName?: string | null;
     sequenceOrder: number;
     status: string;
     isReExam: boolean;
