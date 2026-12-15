@@ -799,3 +799,42 @@
   border-top: 1px solid var(--color-border);
   padding-top: 12px;
 }
+
+/* Keep the current queue estimate prominent and distinguish warnings from routine updates. */
+.waitNotice {
+  margin-top: 16px;
+  padding: 16px 18px;
+  border: 1px solid #b9ded6;
+  border-radius: 12px;
+  background: #edf8f5;
+  color: #173c3b;
+}
+.waitNotice[data-warning="true"] {
+  border-color: #e8ce94;
+  background: #fff8e8;
+  color: #604313;
+}
+.waitLabel {
+  display: block;
+  margin-bottom: 5px;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.waitMain,
+.waitMessage,
+.waitDetail {
+  margin: 0;
+  line-height: 1.5;
+}
+.waitMain strong {
+  color: #006d63;
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+}
+.waitMessage {
+  font-weight: 600;
+}
+.waitDetail {
+  margin-top: 4px;
+  font-size: 0.875rem;
+}

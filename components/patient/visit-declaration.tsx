@@ -287,7 +287,7 @@ function VisitDeclarationForm({ visitId }: { visitId: string }) {
           </Form.Item>
           <Form.Item name="symptomCodes" label="Triệu chứng đang gặp">
             <Checkbox.Group
-              className={declarationStyles.choices}
+              className={declarationStyles.symptomChoices}
               disabled={!!noSymptoms || busy || !data.data?.patientEditable}
               options={(options.data ?? []).map((item) => ({ value: item.code, label: item.name }))}
             />
@@ -301,7 +301,7 @@ function VisitDeclarationForm({ visitId }: { visitId: string }) {
                 disabled={!!noSymptoms || busy || !data.data?.patientEditable}
               />
             </Form.Item>
-            <Form.Item name="symptomSeverity" label="Mức độ ảnh hưởng đến sinh hoạt">
+            <Form.Item name="symptomSeverity" label="Mức độ ảnh hưởng?">
               <QuickChoice
                 choices={["Nhẹ", "Vừa", "Nhiều"]}
                 limit={50}

@@ -229,7 +229,7 @@ export function PatientVisitOverview({
           <p>{next.description}</p>
           {visit.status === "HALL_WAITING" &&
             visit.ticketStatus === "ACTIVE" &&
-            visit.receptionEta && <p>{formatReceptionEta(visit.receptionEta)}</p>}
+            visit.receptionEta && <WaitNotice eta={visit.receptionEta} />}
           {stage?.status === "travelling" && (
             <>
               <Button
@@ -259,12 +259,7 @@ export function PatientVisitOverview({
             </>
           )}
           {stage?.status === "waiting" && (
-            <div role="status">
-              {stage.waitingAhead != null && stage.waitingAhead > 0 && (
-                <p>Còn {stage.waitingAhead} người đang chờ trước bạn.</p>
-              )}
-              <p>{formatReceptionEta(stage, stage.station === "triage" ? "sàng lọc" : "khám")}</p>
-            </div>
+            <WaitNotice eta={stage} service={stage.station === "triage" ? "sàng lọc" : "khám"} />
           )}
           {stage?.status === "in-service" && (
             <p>
@@ -489,7 +484,9 @@ function VisitSteps({
                 {stage.done
                   ? "Đã hoàn tất"
                   : stage.active && !stopped
-                    ? "Đang thực hiện"
+                    ? index === 1 && !visit.triageStartedAt
+                      ? "Chờ sàng lọc"
+                      : "Đang thực hiện"
                     : "Chưa đến bước này"}
               </p>
             </div>
@@ -639,6 +636,53 @@ function VisitSteps({
         </p>
       )}
     </>
+  );
+}
+
+function WaitNotice({
+  eta,
+  service = "xác minh",
+}: {
+  eta: NonNullable<CurrentVisit["receptionEta"]> | NonNullable<CurrentVisit["stageEta"]>;
+  service?: string;
+}) {
+  const hasEstimate = !!eta.estimatedStartAt;
+  const warning = "reason" in eta && (eta.reason === "CLOSED" || eta.reason === "SHIFT_LIMIT");
+  const startsAt = eta.estimatedStartAt ? new Date(eta.estimatedStartAt) : null;
+  const minutes = startsAt
+    ? Math.ceil((startsAt.getTime() - Date.parse(eta.calculatedAt)) / 60000)
+    : 0;
+  const clock = startsAt?.toLocaleTimeString("vi-VN", {
+    hour: "2-digit",
+    minute: "2-digit",
+    timeZone: "Asia/Ho_Chi_Minh",
+  });
+  return (
+    <div
+      className={styles.waitNotice}
+      data-warning={warning || undefined}
+      role="status"
+      aria-live="polite"
+      aria-atomic="true"
+    >
+      <span className={styles.waitLabel}>
+        {hasEstimate ? "Thời gian chờ dự kiến" : "Thông tin chờ khám"}
+      </span>
+      {hasEstimate && startsAt && Number.isFinite(minutes) ? (
+        <>
+          <p className={styles.waitMain}>
+            <strong>{minutes <= 0 ? "Sắp đến lượt" : `Khoảng ${minutes} phút`}</strong>
+            {minutes > 0 && <> · Dự kiến đến lượt lúc {clock}</>}
+          </p>
+          <p className={styles.waitDetail}>Thời gian có thể thay đổi tùy tình hình tiếp nhận.</p>
+        </>
+      ) : (
+        <p className={styles.waitMessage}>{formatReceptionEta(eta, service)}</p>
+      )}
+      {"waitingAhead" in eta && eta.waitingAhead != null && eta.waitingAhead > 0 && (
+        <p className={styles.waitDetail}>Còn {eta.waitingAhead} người đang chờ trước bạn.</p>
+      )}
+    </div>
   );
 }
 

@@ -48,7 +48,7 @@
 .detailsGrid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: var(--space-16);
+  column-gap: var(--space-32);
 }
 .detailsGrid > * {
   min-width: 0;
@@ -89,6 +89,20 @@
   }
   .detailsGrid {
     grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .symptomChoices :global(.ant-checkbox-wrapper) {
+    padding: 6px 4px;
+    border-color: transparent;
+    border-radius: 6px;
+  }
+  .symptomChoices :global(.ant-checkbox-wrapper-checked) {
+    border-color: var(--color-border);
+    background: var(--color-surface-secondary, #f0f8f6);
+  }
+  .detailsGrid > :global(.ant-form-item) + :global(.ant-form-item) {
+    padding-top: 16px;
+    border-top: 1px solid var(--color-border);
   }
 }
 @media (max-width: 480px) {
@@ -119,7 +133,7 @@
   gap: 8px;
   margin-bottom: 8px;
 }
-.choices :global(.ant-checkbox-wrapper) {
+.symptomChoices :global(.ant-checkbox-wrapper) {
   padding: 9px 12px;
   border: 1px solid var(--color-border);
   border-radius: 10px;
@@ -127,7 +141,7 @@
   align-items: center;
   overflow-wrap: anywhere;
 }
-.choices :global(.ant-checkbox-wrapper-checked) {
+.symptomChoices :global(.ant-checkbox-wrapper-checked) {
   border-color: currentColor;
 }
 .choices :global(.ant-btn) {
@@ -146,4 +160,49 @@
   margin: 4px 0 14px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+/* Equal columns keep symptom labels aligned while allowing long labels to wrap. */
+.symptomChoices {
+  display: grid;
+  width: 100%;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.symptomChoices :global(.ant-checkbox-wrapper) {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  margin-inline: 0;
+  line-height: 1.45;
+}
+.symptomChoices :global(.ant-checkbox-wrapper > span:last-child) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.choices :global(.ant-btn) {
+  width: auto;
+  min-width: 0;
+  white-space: normal;
+  line-height: 1.4;
+  padding: 8px 14px;
+}
+@media (max-width: 600px) {
+  .symptomChoices {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 2px;
+  }
+  .symptomChoices :global(.ant-checkbox-wrapper) {
+    padding: 6px 4px;
+    border-color: transparent;
+    border-radius: 6px;
+  }
+  .symptomChoices :global(.ant-checkbox-wrapper-checked) {
+    border-color: var(--color-border);
+    background: var(--color-surface-secondary, #f0f8f6);
+  }
+  .detailsGrid > :global(.ant-form-item) + :global(.ant-form-item) {
+    padding-top: 16px;
+    border-top: 1px solid var(--color-border);
+  }
 }
