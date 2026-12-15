@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import Image from "next/image";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { VisitDossier } from "@/lib/types/doctor";
 import { Alert, Button, Skeleton } from "antd";
 import { clinicalActions, useClinicalData } from "@/hooks/use-clinical";
@@ -11,6 +11,7 @@ import { formatDate, formatDateTime } from "@/lib/display-format";
 import { isFinalVisit, patientRecordLink } from "@/lib/visit-status";
 import {
   patientJourneyFocus,
+  patientDirections,
   patientJourneyStepState,
   patientVisitStatus,
   patientStepDescription,
@@ -21,6 +22,7 @@ import { PatientReturnNotice } from "./patient-return-notice";
 import styles from "./patient-journey.module.css";
 
 type VisitFlowProps = {
+  liveVersion?: number;
   visit: CurrentVisit | null | undefined;
   loading: boolean;
   error?: string;
@@ -36,6 +38,14 @@ export function PatientVisitFlow(props: VisitFlowProps) {
     () => (props.visit ? clinicalActions.visitDossier(props.visit.visitId) : Promise.resolve(null)),
     8_000
   );
+  const lastLive = useRef(props.liveVersion);
+  const refreshDossier = dossier.refresh;
+  useEffect(() => {
+    if (lastLive.current !== props.liveVersion) {
+      lastLive.current = props.liveVersion;
+      void refreshDossier();
+    }
+  }, [props.liveVersion, refreshDossier]);
   const [selectedStep, setSelectedStep] = useState<string>();
   const [helpOpen, setHelpOpen] = useState(false);
   const data = dossier.data?.visitId === props.visit?.visitId ? dossier.data : undefined;
@@ -171,8 +181,30 @@ export function PatientVisitOverview({
         onRefresh={onRefresh}
       />
     );
+  if (error)
+    return (
+      <section className={styles.overview}>
+        <h2>Chưa xác nhận được trạng thái hiện tại</h2>
+        <p>Vui lòng thử lại hoặc liên hệ nhân viên trước khi di chuyển.</p>
+      </section>
+    );
   const next = patientJourneyFocus(visit, dossier);
   const final = isFinalVisit(visit.status);
+  const directions = patientDirections(visit, next);
+  const expired = visit.ticketStatus === "EXPIRED";
+  const called =
+    !expired &&
+    !error &&
+    !(visit.status === "HALL_WAITING" && visit.verificationStartedAt) &&
+    (visit.status === "CLINIC_CALLED" ||
+      visit.status === "RE_EXAM_CALLING" ||
+      (visit.status === "HALL_WAITING" && visit.ticketStatus === "CALLED"));
+  const stage =
+    !expired &&
+    ((visit.status === "TRIAGE_PENDING" && visit.stageEta?.station === "triage") ||
+      (visit.status === "CLINIC_WAITING" && visit.stageEta?.station === "clinic"))
+      ? visit.stageEta
+      : undefined;
   return (
     <section className={styles.overview} aria-label="Lượt khám hiện tại" data-tone={next.tone}>
       <div className={styles.overviewHeader}>
@@ -188,23 +220,29 @@ export function PatientVisitOverview({
           <span className={styles.kicker}>
             {final ? "Thông tin lượt khám" : "Việc cần làm lúc này"}
           </span>
-          <h2>{next.title}</h2>
+          <h2
+            role={called && !error ? "status" : undefined}
+            className={called ? styles.callNotice : undefined}
+          >
+            {next.title}
+          </h2>
           <p>{next.description}</p>
           {visit.status === "HALL_WAITING" &&
             visit.ticketStatus === "ACTIVE" &&
             visit.receptionEta && <p>{formatReceptionEta(visit.receptionEta)}</p>}
-          {visit.stageEta?.status === "travelling" && (
+          {stage?.status === "travelling" && (
             <>
               <Button
+                type="primary"
                 loading={confirmingArrival}
                 onClick={async () => {
-                  if (!visit.stageEta) return;
+                  if (!stage) return;
                   setConfirmingArrival(true);
                   setArrivalError(false);
                   try {
                     await clinicalActions.confirmStageArrival(
                       visit.visitId,
-                      visit.stageEta.station,
+                      stage.station,
                       visit.clinicTicketNumber
                     );
                     await onRefresh();
@@ -215,22 +253,22 @@ export function PatientVisitOverview({
                   }
                 }}
               >
-                {visit.stageEta.station === "triage"
-                  ? "Tôi đã đến khu sàng lọc"
-                  : "Tôi đã đến phòng khám"}
+                {stage.station === "triage" ? "Tôi đã đến khu sàng lọc" : "Tôi đã đến phòng khám"}
               </Button>
               {arrivalError && <p role="alert">Chưa xác nhận được. Vui lòng thử lại.</p>}
             </>
           )}
-          {visit.stageEta?.status === "waiting" && (
+          {stage?.status === "waiting" && (
+            <p>{formatReceptionEta(stage, stage.station === "triage" ? "sàng lọc" : "khám")}</p>
+          )}
+          {stage?.status === "in-service" && (
             <p>
-              {formatReceptionEta(
-                visit.stageEta,
-                visit.stageEta.station === "triage" ? "sàng lọc" : "khám"
-              )}
+              Đang sàng lọc
+              {visit.triageDesk
+                ? ` tại ${visit.triageDesk.name}${visit.triageDesk.location ? " · " + visit.triageDesk.location : ""}`
+                : ""}
             </p>
           )}
-          {visit.stageEta?.status === "in-service" && <p>Đang sàng lọc</p>}
           <PatientReturnNotice
             key={visit.visitId + "-" + (visit.returnReportedAt || visit.status)}
             visit={visit}
@@ -249,13 +287,13 @@ export function PatientVisitOverview({
             ) : (
               <button
                 type="button"
-                className={styles.primaryAction}
+                className={styles.secondaryAction}
                 aria-expanded={directionsOpen}
                 aria-controls="patient-room-directions"
                 onClick={() => setDirectionsOpen(!directionsOpen)}
               >
                 <PatientIcon name="pin" />
-                {next.destination ? "Xem hướng dẫn đến phòng" : "Xem hướng dẫn tiếp theo"}
+                {directions.buttonLabel}
                 <PatientIcon name="arrow" />
               </button>
             )}
@@ -266,15 +304,12 @@ export function PatientVisitOverview({
               id="patient-room-directions"
               hidden={!directionsOpen}
             >
-              <strong>
-                {next.destination
-                  ? `${next.destination.code} · ${next.destination.name}`
-                  : next.destinationLabel}
-              </strong>
-              <p>
-                {next.destination?.floor != null ? `Tầng ${next.destination.floor}. ` : ""}
-                {next.description}
-              </p>
+              <strong>{directions.heading}</strong>
+              <ul>
+                {directions.instructions.map((instruction) => (
+                  <li key={instruction}>{instruction}</li>
+                ))}
+              </ul>
             </div>
           )}
         </div>
@@ -294,7 +329,11 @@ export function PatientVisitOverview({
               <strong>
                 {next.destination
                   ? `${next.destination.code} · ${next.destination.name}`
-                  : "Chưa có thông tin phòng"}
+                  : visit.status === "HALL_WAITING"
+                    ? "Theo dõi số tại sảnh"
+                    : ["RECEPTION_VERIFIED", "TRIAGE_PENDING"].includes(visit.status)
+                      ? "Theo hướng dẫn của Điều dưỡng"
+                      : "Chưa có thông tin phòng"}
               </strong>
               {next.destination?.floor != null && <small>Tầng {next.destination.floor}</small>}
               {!next.destination && <small>Nhân viên y tế sẽ hướng dẫn bạn.</small>}
@@ -376,7 +415,21 @@ function VisitSteps({
   const current = !error && !dossierError && data?.status === visit.status;
   const focus = patientJourneyFocus(visit, current ? data : undefined);
   const steps = [...(data?.steps || [])].sort((a, b) => a.sequenceOrder - b.sequenceOrder);
-  const complete = steps.filter((step) => step.status === "COMPLETED").length;
+  const groups: (typeof steps)[] = [];
+  for (const step of steps) {
+    const previous = groups.at(-1);
+    if (
+      !step.isReExam &&
+      step.department?.code &&
+      previous &&
+      !previous[0].isReExam &&
+      previous[0].department?.code === step.department.code
+    )
+      previous.push(step);
+    else groups.push([step]);
+  }
+  const diagnostics = steps.filter((step) => !step.isReExam);
+  const complete = diagnostics.filter((step) => step.status === "COMPLETED").length;
   const stopped =
     (visit.ticketStatus === "EXPIRED" && !isFinalVisit(visit.status)) ||
     ["CANCELLED", "EMERGENCY_DISPATCHED"].includes(visit.status);
@@ -462,72 +515,96 @@ function VisitSteps({
           <div className={styles.progressSummary}>
             <h3>Chỉ định trong lượt khám</h3>
             <span>
-              {complete}/{steps.length} đã hoàn tất
+              {complete}/{diagnostics.length} chỉ định đã hoàn tất
             </span>
           </div>
           <ol className={styles.timeline}>
-            {steps.map((step, index) => {
-              const state = patientJourneyStepState(step, visit, current);
+            {groups.map((group, index) => {
+              const first = group[0];
+              const multiple = group.length > 1;
+              const active =
+                current && !stopped && group.some((item) => item.stepId === focus.stepId);
+              const done = group.every(
+                (item) => patientJourneyStepState(item, visit, current).tone === "done"
+              );
               return (
                 <li
-                  key={step.stepId}
-                  data-state={state.tone}
-                  data-focus={(current && !stopped && step.stepId === focus.stepId) || undefined}
+                  key={first.stepId}
+                  data-state={done ? "done" : active ? "current" : "pending"}
+                  data-focus={active || undefined}
                   aria-current={
-                    current &&
-                    !stopped &&
-                    step.stepId === focus.stepId &&
-                    step.status === "IN_PROGRESS"
+                    active && group.some((item) => item.status === "IN_PROGRESS")
                       ? "step"
                       : undefined
                   }
                 >
                   <span className={styles.node} aria-hidden="true">
-                    {state.tone === "done" ? <PatientIcon name="check" /> : index + 1}
+                    {done ? <PatientIcon name="check" /> : index + 1}
                   </span>
                   <div className={styles.stepBody}>
-                    <div className={styles.stepHeading}>
+                    {multiple && (
                       <h3>
-                        <button
-                          type="button"
-                          className={styles.stepToggle}
-                          aria-expanded={selectedStep === step.stepId}
-                          aria-controls={`journey-step-${step.stepId}`}
-                          onClick={() =>
-                            onSelectStep(selectedStep === step.stepId ? undefined : step.stepId)
-                          }
-                        >
-                          {step.isReExam
-                            ? "Quay lại bác sĩ · Tái khám"
-                            : step.department?.name || "Dịch vụ cận lâm sàng"}
-                          <PatientIcon name="chevron" />
-                        </button>
+                        {first.department?.name} · {group.length} chỉ định
                       </h3>
-                      <span className={styles.stepStatus}>{state.label}</span>
-                    </div>
-                    <p>
-                      <PatientIcon name="building" />
-                      {step.department
-                        ? `Phòng ${step.department.code}`
-                        : "Chưa có thông tin phòng"}
-                    </p>
-                    {step.department?.floor != null && (
-                      <span className={styles.floor}>Tầng {step.department.floor}</span>
                     )}
-                    <div
-                      className={styles.stepDetail}
-                      id={`journey-step-${step.stepId}`}
-                      hidden={selectedStep !== step.stepId}
-                    >
-                      <strong>Hướng dẫn cho bước này</strong>
-                      <p>{patientStepDescription(step, visit, current)}</p>
-                      {step.isReExam && (
-                        <p className={styles.returnHint}>
-                          Đây là bước quay lại bác sĩ trong cùng lượt khám, khác với lịch hẹn tái
-                          khám vào ngày khác.
-                        </p>
-                      )}
-                    </div>
+                    {group.map((step, position) => {
+                      const state = patientJourneyStepState(step, visit, current);
+                      return (
+                        <div key={step.stepId}>
+                          <div className={styles.stepHeading}>
+                            <h3>
+                              <button
+                                type="button"
+                                className={styles.stepToggle}
+                                aria-expanded={selectedStep === step.stepId}
+                                aria-controls={`journey-step-${step.stepId}`}
+                                onClick={() =>
+                                  onSelectStep(
+                                    selectedStep === step.stepId ? undefined : step.stepId
+                                  )
+                                }
+                              >
+                                {step.serviceName ||
+                                  (multiple
+                                    ? "Chỉ định " + step.sequenceOrder
+                                    : step.isReExam
+                                      ? "Quay lại bác sĩ · Tái khám"
+                                      : step.department?.name || "Dịch vụ cận lâm sàng")}
+                                <PatientIcon name="chevron" />
+                              </button>
+                            </h3>
+                            <span className={styles.stepStatus}>{state.label}</span>
+                          </div>
+                          {position === 0 && (
+                            <>
+                              <p>
+                                <PatientIcon name="building" />
+                                {step.department
+                                  ? `Phòng ${step.department.code}`
+                                  : "Chưa có thông tin phòng"}
+                              </p>
+                              {step.department?.floor != null && (
+                                <span className={styles.floor}>Tầng {step.department.floor}</span>
+                              )}
+                            </>
+                          )}
+                          <div
+                            className={styles.stepDetail}
+                            id={`journey-step-${step.stepId}`}
+                            hidden={selectedStep !== step.stepId}
+                          >
+                            <strong>Hướng dẫn cho bước này</strong>
+                            <p>{patientStepDescription(step, visit, current)}</p>
+                            {step.isReExam && (
+                              <p className={styles.returnHint}>
+                                Đây là bước quay lại bác sĩ trong cùng lượt khám, khác với lịch hẹn
+                                tái khám vào ngày khác.
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 </li>
               );

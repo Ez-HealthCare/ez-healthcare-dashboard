@@ -4,7 +4,7 @@ import { formatDate, formatDateTime } from "@/lib/display-format";
 import { RecordIdentifier } from "@/components/clinical/record-identifier";
 
 import { confirmDiscardChanges } from "@/hooks/use-unsaved-changes";
-import { Alert, Button, Empty, Input, Modal, QRCode, Spin, message } from "antd";
+import { Alert, Button, Empty, Input, Modal, QRCode, Spin, App } from "antd";
 import Image from "next/image";
 import Link from "next/link";
 import { RECEPTION_STATUS } from "@/lib/constants/reception";
@@ -58,9 +58,28 @@ export function ReceptionWorkspace({ section = "" }: { section?: string }) {
   const [walkInPatient, setWalkInPatient] = useState<{ id: string; name: string }>();
   const [walkInLoading, setWalkInLoading] = useState(false);
   const [issuedTicket, setIssuedTicket] = useState<{ visitId: string; hallTicketNumber: string }>();
-  const [counterOpen, setCounterOpen] = useState(true);
+  const desk = useClinicalData(clinicalActions.receptionDesk, 15000);
+  const counterOpen = !!desk.data?.acceptingCalls;
+  const deskInShift = !!desk.data?.inShift;
+  const canReceiveNew = deskInShift && counterOpen && !desk.error;
+  const [deskPending, setDeskPending] = useState(false);
+  const deskLock = useRef(false);
+  const toggleDesk = async () => {
+    if (deskLock.current || !desk.data || !deskInShift) return;
+    deskLock.current = true;
+    setDeskPending(true);
+    try {
+      await clinicalActions.setReceptionDeskAvailability(!counterOpen);
+      await desk.refresh();
+    } catch (error) {
+      void toast.error(clinicalErrorMessage(error));
+    } finally {
+      deskLock.current = false;
+      setDeskPending(false);
+    }
+  };
   const [shiftNote, setShiftNote] = useState("");
-  const [toast, context] = message.useMessage();
+  const { message: toast } = App.useApp();
 
   const visits = useMemo(() => {
     const normalizedQuery = query.trim().toLocaleLowerCase("vi-VN");
@@ -198,7 +217,6 @@ export function ReceptionWorkspace({ section = "" }: { section?: string }) {
 
   return (
     <section className={styles.workspace} aria-label="Bàn làm việc tiếp nhận ngoại trú">
-      {context}
       {actionError && (
         <Alert
           type="error"
@@ -226,7 +244,7 @@ export function ReceptionWorkspace({ section = "" }: { section?: string }) {
           <Button loading={queue.loading || acting} onClick={() => void queue.refresh()}>
             Làm mới
           </Button>
-          <Button type="primary" onClick={() => setWalkInOpen(true)}>
+          <Button type="primary" disabled={!canReceiveNew} onClick={() => setWalkInOpen(true)}>
             Tạo lượt walk-in
           </Button>
         </div>
@@ -279,15 +297,40 @@ export function ReceptionWorkspace({ section = "" }: { section?: string }) {
         >
           <div className={styles.counterBar} aria-label="Trạng thái quầy">
             <div>
-              <strong>Quầy tiếp đón 02</strong>
-              <span className={counterOpen ? styles.open : styles.closed} role="status">
-                {counterOpen ? "● Đang hoạt động" : "● Tạm ngưng"}
+              <strong>
+                {desk.loading && !desk.data
+                  ? "Đang kiểm tra phân công quầy…"
+                  : (desk.data?.name ?? "Chưa có phân công quầy trong ca hiện tại")}
+              </strong>
+              <span className={canReceiveNew ? styles.open : styles.closed} role="status">
+                {desk.error
+                  ? "Chưa tải được phân công quầy"
+                  : !desk.data
+                    ? "Liên hệ Admin để phân ca"
+                    : !deskInShift
+                      ? "Đã hết ca — chỉ hoàn tất lượt hiện tại"
+                      : counterOpen
+                        ? "Đang nhận lượt mới"
+                        : "Đã dừng nhận lượt mới"}
               </span>
             </div>
-            <Button onClick={() => setCounterOpen((open) => !open)}>
+            <Button
+              loading={deskPending}
+              disabled={!desk.data || !deskInShift || !desk.data.workflowEnabled || !!desk.error}
+              onClick={() => void toggleDesk()}
+            >
               {counterOpen ? "Tạm ngưng quầy" : "Mở lại quầy"}
             </Button>
           </div>
+          {desk.error && (
+            <Alert
+              type="error"
+              showIcon
+              title="Chưa kiểm tra được phân công quầy"
+              description={desk.error}
+              action={<Button onClick={() => void desk.refresh()}>Thử lại</Button>}
+            />
+          )}
           <div className={styles.cardHeading}>
             <div>
               <span className={styles.kicker}>Hàng đợi tiếp nhận</span>
@@ -325,8 +368,13 @@ export function ReceptionWorkspace({ section = "" }: { section?: string }) {
             ))}
           </div>
           <div className={styles.queueControls}>
+            {!deskInShift && !desk.loading && (
+              <p role="status">
+                Không nhận lượt mới ngoài ca. Bạn có thể hoàn tất xác minh lượt đang phụ trách.
+              </p>
+            )}
             <Button
-              disabled={!nextVisit || acting}
+              disabled={!nextVisit || acting || !canReceiveNew}
               loading={acting}
               onClick={() =>
                 nextVisit &&
@@ -355,6 +403,7 @@ export function ReceptionWorkspace({ section = "" }: { section?: string }) {
               <Button
                 disabled={
                   acting ||
+                  !canReceiveNew ||
                   !selected ||
                   selected.status !== "HALL_WAITING" ||
                   !["CALLED", "PAUSED"].includes(selected.ticketStatus || "")

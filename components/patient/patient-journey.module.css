@@ -769,3 +769,33 @@
   font-size: 16px;
   line-height: 1.5;
 }
+
+.directions ul {
+  margin: var(--space-12) 0 0;
+  padding-inline-start: var(--space-20);
+}
+.directions li {
+  margin-top: var(--space-8);
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.actionRow :global(.ant-btn) {
+  white-space: normal;
+  height: auto;
+  min-height: 44px;
+  max-width: 100%;
+  padding-block: 10px;
+}
+.callNotice {
+  border-inline-start: 4px solid var(--patient-cta);
+  padding: 12px;
+  background: #e2f5ef;
+  color: #064b43;
+  border-radius: 8px;
+}
+.stepBody > div + div {
+  margin-top: 12px;
+  border-top: 1px solid var(--color-border);
+  padding-top: 12px;
+}

@@ -1,0 +1,133 @@
+/* Floating feedback is shared by every workspace, including portals outside data-workspace. */
+:root {
+  --feedback-top: calc(env(safe-area-inset-top, 0px) + clamp(48px, 12dvh, 144px));
+  --feedback-content-max: 560px;
+  --feedback-title-size: 17.5px;
+  --feedback-body-size: 16.25px;
+}
+
+/* Ant Design 6 positions its floating list through this inline custom property. */
+.ant-message,
+.ant-notification {
+  --notification-top: var(--feedback-top) !important;
+  font-family: var(--font-body);
+}
+.ant-message .ant-message-notice {
+  max-width: min(680px, calc(100vw - 32px));
+  padding: 12px 20px;
+  font-size: var(--feedback-title-size);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.ant-message .ant-message-notice-wrapper {
+  gap: 12px;
+}
+.ant-message .ant-message-notice-title {
+  font-size: inherit;
+  line-height: 1.5;
+  min-width: 0;
+}
+.ant-message .ant-message-notice-icon {
+  font-size: 20px;
+}
+.ant-notification .ant-notification-notice {
+  width: 480px;
+  max-width: calc(100vw - 48px);
+  padding: 20px 24px;
+  font-size: var(--feedback-body-size);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.ant-notification .ant-notification-notice-title {
+  font-size: var(--feedback-title-size);
+  line-height: 1.5;
+}
+@media (max-width: 480px) {
+  :root {
+    --feedback-title-size: 16.5px;
+    --feedback-body-size: 15.5px;
+  }
+  .ant-message .ant-message-notice {
+    padding: 12px 16px;
+  }
+  .ant-notification .ant-notification-notice {
+    padding: 16px 20px;
+  }
+}
+
+.ant-notification .ant-notification-notice-description {
+  font-size: var(--feedback-body-size);
+  line-height: 1.5;
+}
+
+/* Dialog feedback shares one reading rhythm, including portal-based confirms. */
+:root .ant-modal .ant-modal-header {
+  margin-bottom: 20px;
+}
+:root .ant-modal .ant-modal-title,
+:root .ant-modal .ant-modal-confirm-title {
+  padding-inline-end: 28px;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+:root .ant-modal .ant-modal-body,
+:root .ant-modal .ant-modal-confirm-content {
+  font-size: 16px;
+  line-height: 1.625;
+  overflow-wrap: anywhere;
+}
+:root .ant-modal .ant-modal-footer,
+:root .ant-modal .ant-modal-confirm-btns {
+  margin-top: 24px;
+}
+:root .ant-modal .ant-modal-footer .ant-btn,
+:root .ant-modal .ant-modal-confirm-btns .ant-btn {
+  font-size: 16px;
+  min-height: 44px;
+}
+:root .ant-modal .ant-alert {
+  padding: 16px 20px;
+  border-radius: 12px;
+}
+:root .ant-modal .ant-alert-title {
+  margin-bottom: 8px;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.5;
+}
+:root .ant-modal .ant-alert-description {
+  font-size: 16px;
+  line-height: 1.625;
+}
+:root .ant-modal .ant-alert-description :is(p, ul, ol) {
+  margin-block: 0;
+}
+:root .ant-modal .ant-alert-description :is(ul, ol) {
+  padding-inline-start: 20px;
+}
+:root .ant-modal .ant-alert-description li + li {
+  margin-top: 6px;
+}
+:root .ant-popconfirm .ant-popconfirm-title {
+  font-size: 16px;
+  line-height: 1.5;
+}
+:root .ant-popconfirm .ant-popconfirm-description {
+  font-size: 14px;
+  line-height: 1.6;
+  margin-top: 8px;
+}
+@media (max-width: 480px) {
+  :root .ant-modal .ant-modal-header {
+    margin-bottom: 16px;
+  }
+  :root .ant-modal .ant-modal-title,
+  :root .ant-modal .ant-modal-confirm-title {
+    font-size: 18px;
+  }
+  :root .ant-modal .ant-alert {
+    padding: 16px;
+  }
+}

@@ -176,7 +176,10 @@ export function DoctorResults({
                 onClick={() => setStepId(step.stepId)}
               >
                 <strong>
-                  {step.department?.name || step.department?.code || "Dịch vụ cận lâm sàng"}
+                  {step.serviceName ||
+                    step.department?.name ||
+                    step.department?.code ||
+                    "Dịch vụ cận lâm sàng"}
                 </strong>
                 <span>
                   {step.status === "COMPLETED"
@@ -221,7 +224,13 @@ export function DoctorResults({
           </Button>
         </section>
         <section className={styles.card}>
-          <h2>Biện luận của Bác sĩ</h2>
+          <h2>Đánh giá sau CLS</h2>
+          {dossier?.order?.doctorNotes && (
+            <details open>
+              <summary>Ghi chép trước CLS đã lưu</summary>
+              <p className={styles.preformatted}>{dossier.order.doctorNotes}</p>
+            </details>
+          )}
           <Input.TextArea
             aria-label="Biện luận kết quả CLS"
             autoSize={{ minRows: 4, maxRows: 12 }}
@@ -243,7 +252,7 @@ export function DoctorResults({
                     )
                   ) {
                     await onRefresh();
-                    onView("clinical");
+                    onView("results");
                   }
                 }}
               >
@@ -255,7 +264,13 @@ export function DoctorResults({
               disabled={busy || !canWrite}
               onClick={() => onView("conclusion")}
             >
-              Tiếp tục kết luận →
+              Kết luận & kê đơn →
+            </Button>
+            <Button
+              disabled={busy || !canWrite || done !== steps.length}
+              onClick={() => onView("orders")}
+            >
+              Chỉ định CLS bổ sung
             </Button>
           </div>
         </section>

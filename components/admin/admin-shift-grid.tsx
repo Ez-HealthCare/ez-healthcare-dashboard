@@ -3,7 +3,8 @@
 import { useAdminSessionState } from "@/hooks/use-admin-interaction";
 import { Button, DatePicker, Empty, Modal, Select, Skeleton } from "antd";
 import dayjs from "dayjs";
-import { useState, useSyncExternalStore, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { useSearchParams } from "next/navigation";
 import { scheduleDayOffset, scheduleWeekDays, scheduleWeekStart } from "@/lib/admin-schedule";
 import { formatDate } from "@/lib/display-format";
 import { AdminPanelHeading } from "./admin-panel-heading";
@@ -30,11 +31,6 @@ const slots = [
 ];
 const weekdays = ["Chủ nhật", "Thứ hai", "Thứ ba", "Thứ tư", "Thứ năm", "Thứ sáu", "Thứ bảy"];
 
-function subscribeLocation(notify: () => void) {
-  window.addEventListener("popstate", notify);
-  return () => window.removeEventListener("popstate", notify);
-}
-
 export function AdminShiftGrid({
   shifts,
   contextKey = "doctor",
@@ -53,12 +49,14 @@ export function AdminShiftGrid({
   const today = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Ho_Chi_Minh" }).format(
     new Date()
   );
-  const search = useSyncExternalStore(
-    subscribeLocation,
-    () => window.location.search,
-    () => ""
-  );
-  const query = new URLSearchParams(search);
+  const query = useSearchParams();
+  const stationLabel =
+    contextKey === "doctor"
+      ? "Phòng khám"
+      : contextKey === "nurse"
+        ? "Bàn sàng lọc"
+        : "Quầy tiếp đón";
+  const linkedPoint = query.get("tab") === contextKey ? query.get("point") : null;
   const requestedDate = query.get("date");
   const requestedWeek =
     requestedDate &&
@@ -71,14 +69,15 @@ export function AdminShiftGrid({
   );
   const week = chosenWeek ?? requestedWeek;
   const [chosenStation, setStationFilter] = useAdminSessionState<string | null | undefined>(
-    "schedules.station:" + contextKey + ":" + (query.get("department") || "default")
+    "schedules.station:" + contextKey
   );
+  const requestedStation =
+    linkedPoint || (contextKey === "doctor" ? query.get("department") : null);
+  useEffect(() => {
+    if (requestedStation) setStationFilter(requestedStation);
+  }, [requestedStation, setStationFilter]);
   const stationFilter =
-    chosenStation === undefined
-      ? contextKey === "doctor"
-        ? query.get("department") || undefined
-        : undefined
-      : chosenStation || undefined;
+    chosenStation === undefined ? requestedStation || undefined : chosenStation || undefined;
   const [selectedId, setSelectedId] = useState<string>();
   const days = scheduleWeekDays(week);
   const weekShifts = shifts.filter((shift) => shift.date >= days[0] && shift.date <= days[6]);
@@ -106,7 +105,10 @@ export function AdminShiftGrid({
   const range = `${formatDate(days[0])} – ${formatDate(days[6])}`;
 
   return (
-    <section className={styles.tableCard} aria-label="Lịch Gantt theo tuần">
+    <section
+      className={`${styles.tableCard} ${styles.schedulePanel}`}
+      aria-label="Lịch Gantt theo tuần"
+    >
       <AdminPanelHeading
         title="Lịch phân công theo tuần"
         meta={
@@ -114,12 +116,9 @@ export function AdminShiftGrid({
             ? "Đang tải lịch"
             : error && !shifts.length
               ? "Chưa tải được lịch"
-              : `${visibleShifts.length} phân công · ${rows.length} phòng/quầy`
+              : `${visibleShifts.length} phân công · ${rows.length} ${stationLabel.toLocaleLowerCase("vi")}`
         }
       />
-      <Button href="/dashboard/admin/departments" type="link">
-        Quay lại Khoa / Phòng
-      </Button>
       <div className={styles.ganttToolbar}>
         <div className={styles.ganttWeekNav} role="group" aria-label="Chuyển tuần">
           <Button aria-label="Tuần trước" onClick={() => setWeek(scheduleDayOffset(week, -7))}>
@@ -146,23 +145,32 @@ export function AdminShiftGrid({
           />
         </label>
         <label className={styles.ganttFilterLabel}>
-          Phòng / Quầy
+          {stationLabel}
           <Select
             className={styles.ganttStationFilter}
-            aria-label="Lọc phòng hoặc quầy"
-            placeholder="Tất cả phòng/quầy"
+            aria-label={`Lọc ${stationLabel.toLocaleLowerCase("vi")}`}
+            placeholder={`Tất cả ${stationLabel.toLocaleLowerCase("vi")}`}
             value={stationFilter}
             allowClear
-            onChange={(value) => setStationFilter(value ?? null)}
+            onChange={(value) => {
+              setStationFilter(value ?? null);
+              const params = new URLSearchParams(window.location.search);
+              params.set("tab", contextKey);
+              params.delete("department");
+              if (value) params.set("point", value);
+              else params.delete("point");
+              window.history.replaceState(
+                null,
+                "",
+                window.location.pathname + "?" + params.toString()
+              );
+            }}
             options={[...knownStations]
               .sort(([a], [b]) => a.localeCompare(b, "vi", { numeric: true }))
               .map(([value, label]) => ({ value, label }))}
           />
         </label>
       </div>
-      <p className={styles.ganttRange} aria-live="polite">
-        {range}
-      </p>
       {error && <AdminLoadError error={error} refresh={refresh} />}
       {loading ? (
         <Skeleton active aria-label="Đang tải lịch trực" />
@@ -193,7 +201,7 @@ export function AdminShiftGrid({
                   <thead>
                     <tr>
                       <th className={styles.ganttStation} scope="col" rowSpan={2}>
-                        Phòng / Quầy
+                        {stationLabel}
                       </th>
                       {days.map((day) => (
                         <th key={day} scope="colgroup" colSpan={2} data-today={day === today}>
@@ -297,7 +305,7 @@ export function AdminShiftGrid({
           <div className={styles.ganttDetail}>
             <dl>
               <div>
-                <dt>Phòng / Quầy</dt>
+                <dt>{stationLabel}</dt>
                 <dd>{selected.stationLabel}</dd>
               </div>
               <div>

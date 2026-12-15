@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { patientCall } from "@/lib/patient-call";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { PATIENT_THEME } from "@/lib/constants/theme";
 import Image from "next/image";
 import Link from "next/link";
@@ -22,7 +23,14 @@ import { VisitDeclaration } from "./visit-declaration";
 export function PatientDashboard({ tab }: { tab: string }) {
   const user = useIdentity();
   const visit = useClinicalData(clinicalActions.currentVisit, 5_000, true);
-  useReceptionLive(user.role === "PATIENT", visit.refresh);
+  const [liveVersion, setLiveVersion] = useState(0);
+  const refreshVisit = visit.refresh;
+  const refreshLive = useCallback(async () => {
+    setLiveVersion((v) => v + 1);
+    await refreshVisit();
+  }, [refreshVisit]);
+  useReceptionLive(user.role === "PATIENT", refreshLive);
+  const call = visit.error ? undefined : patientCall(visit.data);
 
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
@@ -77,6 +85,8 @@ export function PatientDashboard({ tab }: { tab: string }) {
             </nav>
             <div className={styles.headerActions}>
               <PatientNotifications
+                liveVersion={liveVersion}
+                currentVisitId={visit.data?.visitId}
                 open={notificationsOpen}
                 onOpenChange={(open) => {
                   setNotificationsOpen(open);
@@ -159,6 +169,20 @@ export function PatientDashboard({ tab }: { tab: string }) {
           data-part="main"
           data-tab={tab || "home"}
         >
+          {call && (
+            <div className={styles.liveCall} role="alert" aria-atomic="true">
+              <PatientIcon name="bell" />
+              <strong>{call.text}</strong>
+              {tab && <Link href={ROUTES.PATIENT}>Xem hành trình</Link>}
+            </div>
+          )}
+          {tab && visit.error && (
+            <Alert
+              type="warning"
+              title="Chưa cập nhật được lượt khám"
+              action={<Button onClick={() => void visit.refresh()}>Thử lại</Button>}
+            />
+          )}
           {tab === "" ? (
             <div className={styles.welcome}>
               <div>
@@ -211,6 +235,7 @@ export function PatientDashboard({ tab }: { tab: string }) {
                 />
               )}
               <PatientVisitFlow
+                liveVersion={liveVersion}
                 key={`flow:${visit.data?.visitId || "no-visit"}`}
                 visit={visit.data}
                 loading={visit.loading}
@@ -222,6 +247,7 @@ export function PatientDashboard({ tab }: { tab: string }) {
                 <VisitDeclaration
                   key={`declaration:${visit.data.visitId}`}
                   visitId={visit.data.visitId}
+                  status={visit.data.status}
                 />
               )}
               <section className={styles.quickLinks} aria-label="Truy cập nhanh">

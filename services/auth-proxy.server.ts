@@ -1,5 +1,6 @@
 import "server-only";
 import { http } from "@/lib/api/http";
+import { upstreamHttpAgent, upstreamHttpsAgent } from "@/services/upstream-agents.server";
 import { isUserProfile } from "@/lib/auth";
 import { AUTH_COOKIE_NAMES, AUTH_PATHS, AUTH_POST_PATHS } from "@/lib/constants/auth";
 import {
@@ -43,6 +44,8 @@ export function requestUpstreamAuth(
     data: body,
     headers: { Cookie: cookie },
     adapter: "http",
+    httpAgent: upstreamHttpAgent,
+    httpsAgent: upstreamHttpsAgent,
     timeout: AUTH_UPSTREAM_TIMEOUT_MS,
     signal: AbortSignal.timeout(AUTH_UPSTREAM_TIMEOUT_MS),
     // Relay API failures, but never follow or relay upstream redirects.

@@ -13,7 +13,7 @@ type Session = {
   controller?: AbortController;
 };
 
-export function useNotificationFeed(open: boolean, filter: NotificationFilter) {
+export function useNotificationFeed(open: boolean, filter: NotificationFilter, latestId?: string) {
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -71,7 +71,7 @@ export function useNotificationFeed(open: boolean, filter: NotificationFilter) {
       current.current?.controller?.abort();
       current.current = null;
     };
-  }, [open, filter, load]);
+  }, [open, filter, load, latestId]);
 
   const loadMore = useCallback(() => {
     if (current.current) void load(current.current);

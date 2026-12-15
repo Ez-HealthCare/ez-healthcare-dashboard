@@ -78,6 +78,8 @@ export function VitalSummary({ values }: { values?: Partial<IntakeInput> }) {
 export function NurseOverview({
   section,
   rows,
+  canReceiveNew,
+  currentVisitId,
   loading,
   busy,
   intakes,
@@ -88,6 +90,8 @@ export function NurseOverview({
 }: {
   section: string;
   rows: ReceptionVisit[];
+  canReceiveNew: boolean;
+  currentVisitId?: string;
   loading: boolean;
   busy: boolean;
   intakes: Record<string, IntakeInput>;
@@ -102,6 +106,9 @@ export function NurseOverview({
   const pending = rows.filter(
     (row) => !row.intakeCompleted && row.status !== "EMERGENCY_DISPATCHED"
   );
+  const canOpen = (row: ReceptionVisit) => canReceiveNew || row.visitId === currentVisitId;
+  const nextPending =
+    pending.find((row) => row.visitId === currentVisitId) || pending.find(canOpen);
   const filtered = rows.filter((row) => {
     const matches = `${row.patient.name} ${row.patient.id} ${row.hallTicketNumber}`
       .toLocaleLowerCase("vi-VN")
@@ -134,7 +141,12 @@ export function NurseOverview({
     ) : (
       <div className={styles.actions}>
         {!row.intakeCompleted && (
-          <Button type="primary" loading={busy} onClick={() => onOpen(row)}>
+          <Button
+            type="primary"
+            disabled={!canOpen(row)}
+            loading={busy}
+            onClick={() => onOpen(row)}
+          >
             {row.intakeNeedsCompletion ? "Hoàn tất sàng lọc" : "Mở phiếu sàng lọc"}
           </Button>
         )}
@@ -199,7 +211,11 @@ export function NurseOverview({
                   if (row.intakeCompleted) onAssign(row);
                   else onOpen(row);
                 }}
-                disabled={row.status === "EMERGENCY_DISPATCHED" || busy}
+                disabled={
+                  row.status === "EMERGENCY_DISPATCHED" ||
+                  busy ||
+                  (!row.intakeCompleted && !canOpen(row))
+                }
               >
                 {row.intakeCompleted
                   ? "Tiếp tục phân phòng →"
@@ -307,8 +323,8 @@ export function NurseOverview({
               <Button
                 type="primary"
                 block
-                disabled={!pending.length || busy}
-                onClick={() => onOpen(pending[0])}
+                disabled={!nextPending || busy}
+                onClick={() => nextPending && onOpen(nextPending)}
               >
                 Mở bệnh nhân tiếp theo →
               </Button>
@@ -353,7 +369,7 @@ export function NurseOverview({
                     <h3>{active.chiefComplaint || "Chưa ghi nhận"}</h3>
                   </div>
                   <div className={styles.tags}>
-                    {[active.symptomOnset, active.symptomDuration, active.symptomSeverity]
+                    {[active.symptomOnset, active.symptomSeverity]
                       .filter(Boolean)
                       .map((value, i) => (
                         <span key={i} className={styles.pill}>
@@ -410,8 +426,8 @@ export function NurseOverview({
           <div className={styles.safety}>
             <h2>An toàn phân luồng</h2>
             <p>
-              Kiểm tra dấu hiệu nguy cấp và cảnh báo NEWS2. Ca đã chuyển cấp cứu không được phân vào
-              phòng khám thường.
+              Kiểm tra dấu hiệu nguy cấp và đối chiếu trực tiếp với người bệnh. Ca đã chuyển cấp cứu
+              không được phân vào phòng khám thường.
             </p>
           </div>
         </aside>

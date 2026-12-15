@@ -1,6 +1,7 @@
 @import "tailwindcss";
 @import "./design-tokens.css";
 @import "./workspace-layout.css";
+@import "./feedback.css";
 
 :root {
   --background: var(--color-background);
@@ -106,4 +107,14 @@ h3 {
   [data-workspace] .ant-input-affix-wrapper > .ant-input {
     min-height: 0;
   }
+}
+
+/* Keep the required marker after its label across all forms. */
+.ant-form-item .ant-form-item-label > label.ant-form-item-required::before {
+  order: 1;
+  margin-inline-start: 4px;
+  margin-inline-end: 0;
+}
+.ant-form-item .ant-form-item-label > label.ant-form-item-required::after {
+  order: 2;
 }

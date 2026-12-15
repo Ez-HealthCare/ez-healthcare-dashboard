@@ -1224,3 +1224,119 @@
   vertical-align: top;
   font-size: 12px;
 }
+
+@media (max-width: 640px) {
+  .container .ganttWeekNav :global(.ant-btn) {
+    white-space: nowrap;
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+}
+
+.catalogPanel {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  border-radius: 16px;
+  background: var(--color-surface, #fff);
+}
+.catalogPanel .catalogTable {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  background: transparent;
+}
+@media (max-width: 640px) {
+  .catalogPanel {
+    padding: 16px;
+  }
+}
+
+.catalogFilters {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.6fr) repeat(2, minmax(180px, 1fr));
+  gap: 12px;
+  align-items: center;
+}
+.catalogFilters > * {
+  min-width: 0;
+  width: 100%;
+}
+@media (max-width: 1100px) {
+  .catalogFilters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .catalogFilters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* Schedule surfaces: compact heading, clear toolbar/table separation. */
+.scheduleHeading {
+  margin-bottom: 0;
+  align-items: center;
+}
+.scheduleHeading h1 {
+  font-size: 30px;
+  line-height: 40px;
+  margin-bottom: 6px;
+}
+.scheduleHeading p {
+  font-size: 15px;
+  line-height: 24px;
+  margin: 0;
+}
+.scheduleTabs :global(.ant-tabs-nav) {
+  margin-bottom: 0;
+}
+.schedulePanel {
+  padding: 20px;
+}
+.schedulePanel .panelHeading {
+  margin-bottom: 16px;
+}
+.schedulePanel .panelHeading h2 {
+  font-size: 20px;
+  line-height: 28px;
+}
+.schedulePanel .ganttToolbar {
+  margin-bottom: 20px;
+  gap: 12px;
+}
+.schedulePanel .ganttWeekNav {
+  gap: 8px;
+}
+.schedulePanel .ganttDateLabel,
+.schedulePanel .ganttFilterLabel {
+  font-size: 13px;
+  line-height: 20px;
+  gap: 6px;
+}
+.schedulePanel .ganttToolbar :global(.ant-btn),
+.schedulePanel .ganttToolbar :global(.ant-picker),
+.schedulePanel .ganttToolbar :global(.ant-select) {
+  min-height: 44px;
+  font-size: 14px;
+}
+@media (max-width: 640px) {
+  .scheduleHeading h1 {
+    font-size: 26px;
+    line-height: 34px;
+  }
+  .schedulePanel {
+    padding: 16px;
+  }
+  .schedulePanel .ganttToolbar {
+    margin-bottom: 16px;
+  }
+  .schedulePanel .ganttWeekNav {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    width: 100%;
+  }
+}

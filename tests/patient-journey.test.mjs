@@ -1,3 +1,4 @@
+import {patientCall} from "../lib/patient-call.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -5,6 +6,7 @@ import {
   patientStepState,
   patientVisitStatus,
   patientJourneyFocus,
+  patientDirections,
   patientStepDescription,
   patientJourneyStepState,
 } from "../lib/patient-journey.ts";
@@ -141,4 +143,69 @@ test("stale or stopped step details never instruct the patient to continue", () 
     /đang được cập nhật/
   );
   assert.match(patientStepDescription(s, flowVisit("CANCELLED")), /không phải hướng dẫn/);
+});
+
+test("pre-clinic instructions never present an assigned clinic, even with a stale room", () => {
+  for (const status of ["HALL_WAITING", "RECEPTION_VERIFIED", "TRIAGE_PENDING"]) {
+    const v = flowVisit(status);
+    const focus = patientJourneyFocus(v, snapshot(v, []));
+    assert.equal(focus.destination, undefined);
+    assert.notEqual(focus.destinationLabel, "Phòng khám được phân");
+    assert.doesNotMatch(patientDirections(v, focus).buttonLabel, /đến phòng/);
+  }
+});
+test("hall instructions refer to ticket and documents without changing arrival", () => {
+  const v = { ...flowVisit("HALL_WAITING"), hallTicketNumber: "A-007" };
+  const before = JSON.stringify(v);
+  const directions = patientDirections(v, patientJourneyFocus(v));
+  assert.equal(directions.buttonLabel, "Xem hướng dẫn tiếp nhận");
+  assert.match(directions.instructions.join(" "), /A-007/);
+  assert.match(directions.instructions.join(" "), /CCCD/);
+  assert.equal(JSON.stringify(v), before);
+});
+test("expired, paused and emergency instructions do not claim normal automatic progression", () => {
+  for (const [status, ticketStatus, pattern] of [
+    ["CLINIC_WAITING", "EXPIRED", /không cấp lại vé/],
+    ["HALL_WAITING", "PAUSED", /Lễ tân/],
+    ["EMERGENCY_DISPATCHED", "ACTIVE", /Không tiếp tục/],
+  ]) {
+    const v = { ...flowVisit(status, ticketStatus), hallTicketNumber: "A-007" };
+    assert.match(patientDirections(v, patientJourneyFocus(v)).instructions.join(" "), pattern);
+  }
+});
+test("diagnostic instructions do not direct the patient to a clinic when no single step is ready", () => {
+  const v = flowVisit();
+  const focus = patientJourneyFocus(
+    v,
+    snapshot(v, [step("s1", "WAITING"), step("s2", "WAITING", false, "P.104")])
+  );
+  const directions = patientDirections(v, focus);
+  assert.equal(directions.location, undefined);
+  assert.equal(directions.buttonLabel, "Xem hướng dẫn xét nghiệm");
+  assert.match(directions.instructions[0], /Chưa xác định một phòng/);
+});
+test("a ready diagnostic step shows only known room and floor information", () => {
+  const v = flowVisit();
+  const focus = patientJourneyFocus(v, snapshot(v, [step("s1", "WAITING")]));
+  const directions = patientDirections(v, focus);
+  assert.equal(directions.location.code, "P.203");
+  assert.match(directions.instructions[0], /tầng 2/);
+  assert.doesNotMatch(directions.instructions.join(" "), /tầng 1/);
+});
+
+test("only an active desk call shows the desk and ticket",()=>{
+ const v={...visit("HALL_WAITING","CALLED"),hallTicketNumber:"A-001",receptionDeskCode:"03"};
+ assert.match(patientCall(v).text,/A-001.*03/);
+ assert.equal(patientCall({...v,verificationStartedAt:"now"}),undefined);
+ assert.equal(patientCall({...v,ticketStatus:"PAUSED"}),undefined);
+});
+test("triage, clinic and recall banners follow the current visit only",()=>{
+ const v={...visit("TRIAGE_PENDING"),triageStartedAt:"now",hallTicketNumber:"A-001",triageDesk:{name:"Bàn 01",location:"Tầng 1"}};
+ assert.match(patientCall(v).text,/Bàn 01.*Tầng 1/);
+ assert.equal(patientCall({...v,intakeCompleted:true}),undefined);
+ const called={...v,status:"CLINIC_CALLED",clinicTicketNumber:"CL-105-01",room:{code:"P.105",name:"Hô hấp"}};
+ assert.match(patientCall(called).text,/CL-105-01.*P.105/);
+ assert.equal(patientCall({...called,status:"RE_EXAM_CALLING"}).type,"RE_EXAM_READY");
+ assert.equal(patientCall({...called,ticketStatus:"EXPIRED"}),undefined);
+ for(const status of ["CLINIC_WAITING","TEMPORARILY_ABSENT","IN_EXAMINATION","PARACLINICAL_PENDING","COMPLETED","CANCELLED"]) assert.equal(patientCall({...called,status}),undefined);
 });

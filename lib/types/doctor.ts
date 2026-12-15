@@ -17,7 +17,6 @@ export interface VisitDossier {
   status: VisitStatus;
   chiefComplaint?: string;
   symptomOnset?: string;
-  symptomDuration?: string;
   symptomSeverity?: string | number;
   createdAt: string;
   updatedAt?: string;
@@ -28,6 +27,7 @@ export interface VisitDossier {
     dateOfBirth?: string;
     gender?: string;
     allergies?: string[];
+    isPregnant?: boolean;
   };
   currentDepartment?: { id: string; code: string; name: string; floor?: number; roomType?: string };
   currentDoctor?: { id: string; name: string };
@@ -42,8 +42,11 @@ export interface VisitDossier {
     redFlagReason?: string;
     notes?: string;
   };
+  order?: { workingDiagnosis?: string; doctorNotes?: string };
   steps?: Array<{
     stepId: string;
+    serviceCode?: string | null;
+    serviceName?: string | null;
     sequenceOrder: number;
     status: string;
     isReExam: boolean;
@@ -101,6 +104,7 @@ export interface DiagnosticResult {
   resultId: string;
   stepId: string;
   serviceName: string;
+  resultSummary?: string;
   quantitativeValues?: Record<string, unknown>;
   findings?: string;
   isPanicValue: boolean;

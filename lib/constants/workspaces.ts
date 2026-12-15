@@ -52,11 +52,11 @@ export const WORKSPACES = {
     ],
   },
   lab: {
-    label: "Kỹ thuật viên cận lâm sàng",
+    label: "Kỹ thuật viên xét nghiệm",
     path: ROUTES.LAB,
-    description: "Tiếp nhận chỉ định và trả kết quả cận lâm sàng.",
+    description: "Thực hiện chỉ định và trả kết quả xét nghiệm.",
     navigation: [
-      ["", "Bàn thực hiện"],
+      ["", "Bàn xét nghiệm"],
       ["results", "Kết quả đã trả"],
     ],
   },

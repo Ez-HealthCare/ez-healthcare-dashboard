@@ -2,6 +2,15 @@
 
 import { OTP_RESEND_DELAY_MS } from "@/lib/constants/auth";
 import { ROUTES } from "@/lib/constants/routes";
+import { WORKSPACES, workspaceForRole } from "@/lib/constants/workspaces";
+import type { UserProfile } from "@/lib/auth";
+
+function targetRouteForUser(user: UserProfile): string {
+  const workspace = workspaceForRole(user.role);
+  if (!workspace) return ROUTES.DASHBOARD;
+  if (workspace === "patient" && !user.profileComplete) return ROUTES.PATIENT_PROFILE;
+  return WORKSPACES[workspace].path;
+}
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
@@ -19,10 +28,10 @@ export interface LoginFormValues {
   confirmPassword?: string;
 }
 
-export function useLogin() {
+export function useLogin(initialView: "login" | "register" = "login") {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
-  const [view, setView] = useState<LoginView>("login");
+  const [view, setView] = useState<LoginView>(initialView);
   const [mode, setMode] = useState<"patient" | "staff">("patient");
   const [otpEmail, setOtpEmail] = useState("");
   const [error, setError] = useState("");
@@ -41,8 +50,8 @@ export function useLogin() {
     let active = true;
     void authService
       .getCurrentUser()
-      .then(() => {
-        if (active) router.replace(ROUTES.DASHBOARD);
+      .then((user) => {
+        if (active) router.replace(targetRouteForUser(user));
       })
       .catch(() => {});
     return () => {
@@ -78,10 +87,9 @@ export function useLogin() {
         throw new Error("Vui lòng nhập mật khẩu.");
       }
       const rememberMe = values.remember === true;
-      await authService.login({ email, password: values.password, rememberMe });
-      await authService.getCurrentUser();
-      router.replace(ROUTES.DASHBOARD);
-      router.refresh();
+      await authService.login({ email, password: values.password.trim(), rememberMe });
+      const user = await authService.getCurrentUser();
+      router.replace(targetRouteForUser(user));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Đăng nhập thất bại.");
     } finally {
@@ -125,7 +133,7 @@ export function useLogin() {
         name: values.name.trim(),
         phone: values.phone.trim(),
         email,
-        password: values.password,
+        password: values.password.trim(),
       };
       pendingRegisterData.current = payload;
       const res = await authService.registerPatient(payload);
@@ -275,12 +283,14 @@ export function useLogin() {
     setError("");
     setSuccessMessage("");
     setView("register");
+    router.push(ROUTES.REGISTER);
   };
 
   const goToLogin = () => {
     setError("");
     setSuccessMessage("");
     setView("login");
+    router.push(ROUTES.LOGIN);
   };
 
   return {

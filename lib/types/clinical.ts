@@ -13,11 +13,11 @@ export type VisitStatus =
   | "CANCELLED";
 
 export interface SymptomDeclaration {
+  freeTextSymptomsVerified?: boolean;
   chiefComplaint: string;
   symptomCodes: string[];
   noCurrentSymptoms: boolean;
   symptomOnset?: string;
-  symptomDuration?: string;
   symptomSeverity?: string;
   patientNote?: string;
   completed: boolean;
@@ -29,11 +29,36 @@ export interface VisitSymptoms {
   visitId: string;
   patientDeclaration: SymptomDeclaration | null;
   nurseDeclaration?: SymptomDeclaration | null;
+  triageDesk?: { name: string; code: string; location: string } | null;
   triageStartedAt: string | null;
   patientEditable: boolean;
   nurseEditable: boolean;
 }
+export interface KeywordReview {
+  version: string;
+  token: string;
+  required: boolean;
+  status: "SUGGESTION_AVAILABLE" | "REVIEW_REQUIRED" | "INSUFFICIENT_DATA";
+  candidates: Array<{ code: string; name: string }>;
+  reviewReasons: string[];
+  evidence: Array<{
+    ruleId: string;
+    finding: string;
+    label: string;
+    alias: string;
+    field: "chiefComplaint" | "patientNote";
+    originalClause: string;
+    assertion: "AFFIRMED" | "NEGATED" | "VERIFY";
+    departmentCode: string | null;
+    department: { code: string; name: string } | null;
+    source: "PATIENT" | "NURSE";
+    revision: number;
+    kind: string;
+  }>;
+}
+
 export interface TriageRecommendation {
+  keywordReview?: KeywordReview;
   status: "RECOMMENDED" | "REVIEW_REQUIRED" | "INSUFFICIENT_DATA";
   recommendedDepartment: { code: string; name: string } | null;
   candidates: Array<{ code: string; name: string }>;
@@ -44,6 +69,10 @@ export interface TriageRecommendation {
   source: string;
 }
 export interface CurrentVisit {
+  receptionDeskCode?: string | null;
+  verificationStartedAt?: string | null;
+  triageStartedAt?: string | null;
+  triageDesk?: { name: string; code: string; location: string } | null;
   stageEta?: {
     station: "triage" | "clinic";
     status: "travelling" | "waiting" | "in-service";
@@ -69,6 +98,8 @@ export interface CurrentVisit {
 }
 
 export interface PatientProfile {
+  profileComplete?: boolean;
+  isPregnant?: boolean;
   id: string;
   email: string;
   name: string;
@@ -81,6 +112,7 @@ export interface PatientProfile {
 }
 
 export interface UpdatePatientProfileInput {
+  isPregnant?: boolean;
   name: string;
   dateOfBirth: string;
   gender: string;
@@ -89,27 +121,6 @@ export interface UpdatePatientProfileInput {
   insuranceCardNumber?: string;
   allergies: string[];
 }
-
-export type ReceptionRequestStatus =
-  "DRAFT" | "RECEPTION_PENDING" | "CONVERTED_TO_VISIT" | "CANCELLED" | "REJECTED" | "EXPIRED";
-export interface ReceptionRequest {
-  id: string;
-  status: ReceptionRequestStatus;
-  chiefComplaint?: string;
-  symptomCodes?: string[];
-  symptomOnset?: string;
-  symptomDuration?: string;
-  symptomSeverity?: string;
-  patientNote?: string;
-  requestedServiceNote?: string;
-  rejectionReason?: string;
-  submittedAt?: string;
-  patient?: { id: string; name: string; nationalId?: string; phone?: string };
-}
-export type ReceptionRequestDraft = Omit<
-  ReceptionRequest,
-  "id" | "status" | "rejectionReason" | "submittedAt"
->;
 
 export interface ReceptionVisit {
   receptionWorkflowEnabled?: boolean;
@@ -137,10 +148,11 @@ export interface ReceptionVisit {
     nationalId?: string;
     insuranceCardNumber?: string;
     allergies?: string[];
+    isPregnant?: boolean;
+    gender?: string;
   };
   chiefComplaint?: string;
   symptomOnset?: string;
-  symptomDuration?: string;
   symptomSeverity?: string;
   intakeCompleted: boolean;
   isPriority: boolean;
@@ -172,6 +184,7 @@ export interface ClinicQueueItem {
 }
 
 export interface ClinicQueue {
+  acceptingNewPatients?: boolean;
   departmentCode: string;
   departmentName: string;
   queueLength: number;
@@ -179,10 +192,14 @@ export interface ClinicQueue {
 }
 
 export interface Department {
+  diagnosticServices?: Array<{ code: string; name: string }>;
   id: string;
   code: string;
   name: string;
   roomType: string;
+  floor?: number;
+  isActive?: boolean;
+  archivedAt?: string | null;
 }
 
 export interface ReceptionPatient {
@@ -194,41 +211,8 @@ export interface ReceptionPatient {
   insuranceCardNumber?: string;
 }
 
-export type AppointmentStatus = "BOOKED" | "CHECKED_IN" | "CANCELLED" | "NO_SHOW";
-
-export interface ReceptionAppointment {
-  id: string;
-  appointmentCode: string;
-  scheduledAt: string;
-  status: AppointmentStatus;
-  chiefComplaint?: string;
-  checkedInAt?: string;
-  visitId?: string;
-  cancelledAt?: string;
-  cancellationReason?: string;
-  patient: {
-    id: string;
-    name: string;
-    nationalId?: string;
-    insuranceCardNumber?: string;
-    dateOfBirth?: string;
-  };
-  department?: { id: string; code: string; name: string } | null;
-}
-
-export interface AppointmentCheckInResult {
-  visitId: string;
-  hallTicketNumber: string;
-  status: VisitStatus;
-  ticket: {
-    id: string;
-    number: string;
-    status: string;
-    businessDate: string;
-  };
-}
-
 export interface NotificationItem {
+  metadata?: { level?: "info" | "call" | "warning" | "action"; eventKey?: string } | null;
   visitId?: string | null;
   id: string;
   type: string;
@@ -247,6 +231,9 @@ export interface NotificationPage {
 }
 
 export interface IntakeInput {
+  isPregnant?: boolean;
+  freeTextSymptomsVerified?: boolean;
+  patientNote?: string;
   declarationRevision?: number;
   symptomCodes?: string[];
   noCurrentSymptoms?: boolean;
@@ -258,7 +245,6 @@ export interface IntakeInput {
   spo2: number;
   respiratoryRate: number;
   symptomOnset?: string;
-  symptomDuration?: string;
   symptomSeverity?: string;
   allergies?: string[];
   weightKg?: number;

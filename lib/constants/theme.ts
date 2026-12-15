@@ -1,6 +1,7 @@
 import { DESIGN_TOKENS as t } from "../design-tokens";
 
 export const APP_THEME = {
+  components: { Notification: { width: 480 } },
   token: {
     colorPrimary: t.color.primary,
     colorPrimaryHover: t.color.primaryHover,

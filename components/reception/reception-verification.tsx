@@ -3,7 +3,7 @@
 import { formatDate } from "@/lib/display-format";
 
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
-import { Alert, Button, Checkbox, Input, message } from "antd";
+import { Alert, Button, Checkbox, Input, App } from "antd";
 import { useRef, useState } from "react";
 import { clinicalActions } from "@/hooks/use-clinical";
 import { clinicalErrorMessage } from "@/lib/clinical-error";
@@ -48,7 +48,7 @@ function ReceptionVerificationForm({
   const lock = useRef(false);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
-  const [toast, context] = message.useMessage();
+  const { message: toast } = App.useApp();
   const canVerify = visit.status === "HALL_WAITING" && visit.ticketStatus === "CALLED";
 
   const run = async (action: () => Promise<unknown>, success: string) => {
@@ -73,7 +73,6 @@ function ReceptionVerificationForm({
 
   return (
     <div className={styles.panel} onChangeCapture={changes.markDirty}>
-      {context}
       {changes.dirty && <p role="status">Thông tin đối chiếu chưa được xác nhận.</p>}
       {error && <Alert type="error" showIcon title="Chưa hoàn tất xác minh" description={error} />}
       <div className={styles.header}>

@@ -99,3 +99,5 @@ export type {
   TriageRuleItem,
   ReceptionShiftItem,
 } from "@/services/admin.service";
+
+export type { DiagnosticInput, DiagnosticItem } from "@/services/admin.service";

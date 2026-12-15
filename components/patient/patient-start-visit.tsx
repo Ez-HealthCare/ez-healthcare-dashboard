@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { Alert, Button, Checkbox } from "antd";
+import { Alert, Button } from "antd";
 import { clinicalActions, useClinicalData } from "@/hooks/use-clinical";
 import { clinicalErrorMessage } from "@/lib/clinical-error";
 import { ROUTES } from "@/lib/constants/routes";
@@ -19,7 +19,6 @@ export function PatientStartVisit({
   onRefresh: () => Promise<void>;
 }) {
   const profile = useClinicalData(clinicalActions.myProfile, 60_000, true);
-  const [atFacility, setAtFacility] = useState(false);
   const [issuing, setIssuing] = useState(false);
   const [issueError, setIssueError] = useState("");
   const [issued, setIssued] = useState<CurrentVisit>();
@@ -29,13 +28,13 @@ export function PatientStartVisit({
   const complete = !!(
     p?.name &&
     p.dateOfBirth &&
-    p.gender &&
+    ["MALE", "FEMALE"].includes(p.gender || "") &&
     p.nationalId &&
     p.phone &&
     p.allergies != null
   );
   const issue = async () => {
-    if (lock.current || !atFacility || !complete || error || profile.error || issued) return;
+    if (lock.current || !complete || error || profile.error || issued) return;
     lock.current = true;
     setIssuing(true);
     setIssueError("");
@@ -106,13 +105,6 @@ export function PatientStartVisit({
             Chuẩn bị CCCD hoặc giấy tờ tùy thân; BHYT nếu có. Chưa khai xong triệu chứng không chặn
             Lễ tân xác minh.
           </p>
-          <Checkbox
-            checked={atFacility}
-            disabled={issuing || !complete}
-            onChange={(event) => setAtFacility(event.target.checked)}
-          >
-            Tôi đã có mặt tại cơ sở y tế
-          </Checkbox>
           {issueError && (
             <Alert type="error" showIcon title="Chưa lấy được số" description={issueError} />
           )}
@@ -120,10 +112,10 @@ export function PatientStartVisit({
             <Button
               type="primary"
               loading={issuing || profile.loading}
-              disabled={!complete || !atFacility || !!error || !!profile.error}
+              disabled={!complete || !!error || !!profile.error}
               onClick={() => void issue()}
             >
-              Lấy số tiếp nhận
+              Tôi đã có mặt tại viện – Lấy số tiếp nhận
             </Button>
           </div>
         </>
