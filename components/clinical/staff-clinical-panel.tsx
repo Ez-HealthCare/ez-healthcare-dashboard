@@ -47,7 +47,11 @@ function NursePanelContent({
 }) {
   const queue = useClinicalData(clinicalActions.triageQueue);
   const desk = useClinicalData(servicePoints.desk);
-  const canReceiveNew = !!desk.data?.inShift && !!desk.data?.acceptingCalls && !desk.error;
+  const canReceiveNew =
+    !desk.data?.currentVisitId &&
+    !!desk.data?.inShift &&
+    !!desk.data?.acceptingCalls &&
+    !desk.error;
   useReceptionLive(true, queue.refresh);
   const expired = useClinicalData(
     () =>
@@ -171,7 +175,7 @@ function NursePanelContent({
       setSubmitting(true);
       const result = await action();
       toast.success(typeof success === "function" ? success(result) : success);
-      await Promise.all([queue.refresh(), expired.refresh()]);
+      await Promise.all([queue.refresh(), expired.refresh(), desk.refresh()]);
       return true;
     } catch (error) {
       setActionError(clinicalErrorMessage(error));
@@ -274,6 +278,7 @@ function NursePanelContent({
           onRefresh={() => {
             void queue.refresh();
             void expired.refresh();
+            void desk.refresh();
           }}
           onOpen={openVisit}
           onAssign={async (row) => {
@@ -460,7 +465,7 @@ function NursePanelContent({
                 !selected.intakeCompleted &&
                 (!selected.triageStartedAt || selected.intakeNeedsCompletion) &&
                 (selected.canStartTriage ||
-                  !selected.triageArrival ||
+                  (selected.canStartTriage == null && !selected.triageArrival) ||
                   (selected.intakeNeedsCompletion && !!selected.triageStartedAt)) && (
                   <Button
                     loading={submitting}

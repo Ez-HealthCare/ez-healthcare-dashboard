@@ -259,7 +259,12 @@ export function PatientVisitOverview({
             </>
           )}
           {stage?.status === "waiting" && (
-            <p>{formatReceptionEta(stage, stage.station === "triage" ? "sàng lọc" : "khám")}</p>
+            <div role="status">
+              {stage.waitingAhead != null && stage.waitingAhead > 0 && (
+                <p>Còn {stage.waitingAhead} người đang chờ trước bạn.</p>
+              )}
+              <p>{formatReceptionEta(stage, stage.station === "triage" ? "sàng lọc" : "khám")}</p>
+            </div>
           )}
           {stage?.status === "in-service" && (
             <p>
@@ -638,7 +643,23 @@ function VisitSteps({
 }
 
 function formatReceptionEta(eta: NonNullable<CurrentVisit["receptionEta"]>, service = "xác minh") {
-  if (!eta.estimatedStartAt) return "Đang cập nhật thời gian chờ";
+  if ("reason" in eta && !eta.estimatedStartAt) {
+    switch (eta.reason) {
+      case "CLOSED":
+        return "Hiện ngoài giờ tiếp nhận. Vui lòng liên hệ nhân viên để được hướng dẫn.";
+      case "NO_DESK":
+        return "Đang chờ bàn sàng lọc nhận lượt. Bạn vẫn ở trong hàng đợi.";
+      case "DELAYED":
+        return "Lượt trước kéo dài hơn dự kiến. Bạn vẫn ở trong hàng đợi.";
+      case "SHIFT_LIMIT":
+        return (
+          "Có thể không đủ thời gian " +
+          service +
+          " trong ca này. Vui lòng liên hệ nhân viên để được hướng dẫn."
+        );
+    }
+  }
+  if (!eta.estimatedStartAt) return "Bạn đang trong hàng đợi. Chưa có thời gian dự kiến.";
   const startsAt = new Date(eta.estimatedStartAt);
   const minutes = Math.ceil((startsAt.getTime() - Date.parse(eta.calculatedAt)) / 60_000);
   if (minutes <= 0) return "Sắp đến lượt " + service;

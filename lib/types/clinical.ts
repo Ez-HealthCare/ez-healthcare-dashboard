@@ -74,6 +74,8 @@ export interface CurrentVisit {
   triageStartedAt?: string | null;
   triageDesk?: { name: string; code: string; location: string } | null;
   stageEta?: {
+    waitingAhead?: number;
+    reason?: "CLOSED" | "NO_DESK" | "DELAYED" | "SHIFT_LIMIT";
     station: "triage" | "clinic";
     status: "travelling" | "waiting" | "in-service";
     estimatedStartAt: string | null;
@@ -123,6 +125,7 @@ export interface UpdatePatientProfileInput {
 }
 
 export interface ReceptionVisit {
+  verificationStartedAt?: string | null;
   receptionWorkflowEnabled?: boolean;
   intakeCompletedAt?: string | null;
   triageNurseId?: string;

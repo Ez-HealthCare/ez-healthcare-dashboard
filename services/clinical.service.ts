@@ -141,6 +141,8 @@ export const clinicalService = {
         shiftType: string;
         acceptingCalls: boolean;
         workflowEnabled: boolean;
+        occupied: boolean;
+        currentVisitId: string | null;
       } | null>(path("visits/reception/desk"))
       .then((r) => r.data),
   setReceptionDeskAvailability: (accepting: boolean) =>
