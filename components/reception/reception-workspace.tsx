@@ -61,6 +61,7 @@ export function ReceptionWorkspace({ section = "" }: { section?: string }) {
   const desk = useClinicalData(clinicalActions.receptionDesk, 15000);
   const counterOpen = !!desk.data?.acceptingCalls;
   const deskInShift = !!desk.data?.inShift;
+  const busy = !!desk.data?.occupied;
   const canReceiveNew = deskInShift && counterOpen && !desk.error;
   const [deskPending, setDeskPending] = useState(false);
   const deskLock = useRef(false);
@@ -124,10 +125,11 @@ export function ReceptionWorkspace({ section = "" }: { section?: string }) {
       setActing(true);
       await action();
       toast.success(success);
-      await queue.refresh();
+      await Promise.all([queue.refresh(), desk.refresh()]);
       return true;
     } catch (error) {
       setActionError(clinicalErrorMessage(error));
+      await Promise.allSettled([desk.refresh(), queue.refresh()]);
       return false;
     } finally {
       actionLock.current = false;
@@ -205,7 +207,7 @@ export function ReceptionWorkspace({ section = "" }: { section?: string }) {
       setIssuedTicket({ visitId: ticket.visitId, hallTicketNumber: ticket.hallTicketNumber });
       setNationalId("");
       setWalkInPatient(undefined);
-      await queue.refresh();
+      await Promise.all([queue.refresh(), desk.refresh()]);
       selectVisit(ticket.visitId);
     } catch (error) {
       setActionError(clinicalErrorMessage(error));
@@ -241,7 +243,10 @@ export function ReceptionWorkspace({ section = "" }: { section?: string }) {
           <p>Gọi người bệnh đã được cấp số, xác minh giấy tờ tại quầy và bàn giao sang sàng lọc.</p>
         </div>
         <div className={styles.pageActions}>
-          <Button loading={queue.loading || acting} onClick={() => void queue.refresh()}>
+          <Button
+            loading={queue.loading || acting}
+            onClick={() => void Promise.all([queue.refresh(), desk.refresh()])}
+          >
             Làm mới
           </Button>
           <Button type="primary" disabled={!canReceiveNew} onClick={() => setWalkInOpen(true)}>
@@ -373,8 +378,13 @@ export function ReceptionWorkspace({ section = "" }: { section?: string }) {
                 Không nhận lượt mới ngoài ca. Bạn có thể hoàn tất xác minh lượt đang phụ trách.
               </p>
             )}
+            {busy && (
+              <p role="status">
+                Quầy đang có người bệnh. Hoàn tất xác minh trước khi gọi số tiếp theo.
+              </p>
+            )}
             <Button
-              disabled={!nextVisit || acting || !canReceiveNew}
+              disabled={!nextVisit || acting || !canReceiveNew || busy}
               loading={acting}
               onClick={() =>
                 nextVisit &&
@@ -393,6 +403,7 @@ export function ReceptionWorkspace({ section = "" }: { section?: string }) {
                 disabled={
                   acting ||
                   !selected ||
+                  (desk.data?.workflowEnabled && desk.data.currentVisitId !== selected.visitId) ||
                   selected.ticketStatus !== "CALLED" ||
                   selected.status !== "HALL_WAITING"
                 }
@@ -406,6 +417,8 @@ export function ReceptionWorkspace({ section = "" }: { section?: string }) {
                   !canReceiveNew ||
                   !selected ||
                   selected.status !== "HALL_WAITING" ||
+                  (busy && desk.data?.currentVisitId !== selected.visitId) ||
+                  !!selected.verificationStartedAt ||
                   !["CALLED", "PAUSED"].includes(selected.ticketStatus || "")
                 }
                 onClick={() =>
@@ -637,7 +650,7 @@ export function ReceptionWorkspace({ section = "" }: { section?: string }) {
             }}
             onComplete={async () => {
               setVerificationOpen(false);
-              await queue.refresh();
+              await Promise.all([queue.refresh(), desk.refresh()]);
             }}
           />
         )}
