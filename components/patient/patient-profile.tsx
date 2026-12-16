@@ -209,9 +209,9 @@ function ProfileForm({
               rules={[
                 { required: true, message: "Vui lòng nhập số điện thoại." },
                 {
-                  pattern: /^[0-9+()\-\s]{8,30}$/,
+                  pattern: /^[0-9+()\-\s]{8,10}$/,
                   message:
-                    "Nhập số điện thoại từ 8–30 ký tự, chỉ gồm số, +, dấu ngoặc, dấu gạch nối hoặc khoảng trắng.",
+                    "Nhập số điện thoại từ 8–10 ký tự, chỉ gồm số, +, dấu ngoặc, dấu gạch nối hoặc khoảng trắng.",
                 },
                 {
                   validator: (_, value) =>
@@ -221,7 +221,7 @@ function ProfileForm({
                 },
               ]}
             >
-              <Input type="tel" autoComplete="tel" maxLength={30} />
+              <Input type="tel" autoComplete="tel" maxLength={10} />
             </Form.Item>
             <div className={styles.groupHeading}>
               <h3>Giấy tờ tiếp nhận</h3>
@@ -233,13 +233,13 @@ function ProfileForm({
               rules={[
                 { required: true, message: "Vui lòng nhập số giấy tờ tùy thân." },
                 {
-                  pattern: /^\d{9,20}$/,
-                  message: "Số giấy tờ cần gồm 9–20 chữ số, theo định dạng hệ thống hỗ trợ.",
+                  pattern: /^\d{9,12}$/,
+                  message: "Số giấy tờ cần gồm 9–12 chữ số, theo định dạng hệ thống hỗ trợ.",
                 },
               ]}
               extra="Nhập đúng số trên giấy tờ dùng khi tiếp nhận."
             >
-              <Input inputMode="numeric" maxLength={20} />
+              <Input inputMode="numeric" maxLength={12} />
             </Form.Item>
             <Form.Item
               label="Số thẻ BHYT"

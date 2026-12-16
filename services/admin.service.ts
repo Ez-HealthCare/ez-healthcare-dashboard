@@ -1,7 +1,6 @@
 import { http } from "@/lib/api/http";
 
 export interface AdminUserItem {
-  accountOrigin?: "PATIENT" | "STAFF" | "UNVERIFIED";
   id: string;
   name: string;
   email: string;

@@ -441,13 +441,7 @@ function AdminUsersSection() {
               pending ||
               record.id === identity.id ||
               record.role === "PATIENT" ||
-              record.accountOrigin !== "STAFF" ||
               record.role === "EMERGENCY_STAFF"
-            }
-            title={
-              record.accountOrigin === "UNVERIFIED"
-                ? "Cần đối soát nguồn gốc tài khoản trước khi đổi vai trò"
-                : undefined
             }
             onClick={() => {
               setRoleError("");
@@ -639,11 +633,11 @@ function AdminUsersSection() {
           </Form.Item>
 
           <Form.Item name="phone" label="Số điện thoại liên hệ">
-            <Input placeholder="0912345678" />
+            <Input maxLength={10} placeholder="0912345678" />
           </Form.Item>
 
           <Form.Item name="nationalId" label="Số CCCD / CMND">
-            <Input placeholder="079201000123" />
+            <Input maxLength={12} placeholder="079201000123" />
           </Form.Item>
 
           <Form.Item name="gender" label="Giới tính">
@@ -708,7 +702,7 @@ function AdminUsersSection() {
             name="role"
             label="Vai trò hệ thống"
             extra={
-              editingUser?.role === "PATIENT" || editingUser?.accountOrigin === "PATIENT"
+              editingUser?.role === "PATIENT"
                 ? "Vai trò Patient cố định theo nguồn gốc tài khoản."
                 : "Dùng thao tác Đổi vai trò trong danh sách để kiểm tra bàn giao và xác nhận riêng."
             }
@@ -731,7 +725,14 @@ function AdminUsersSection() {
           <Form.Item
             name="phone"
             label="Số điện thoại"
-            rules={[{ required: true, whitespace: true, message: "Vui lòng nhập số điện thoại." }]}
+            rules={[
+              {
+                required: true,
+                whitespace: true,
+                max: 10,
+                message: "Vui lòng nhập số điện thoại tối đa 10 ký tự.",
+              },
+            ]}
           >
             <Input />
           </Form.Item>
@@ -739,7 +740,14 @@ function AdminUsersSection() {
           <Form.Item
             name="nationalId"
             label="Số CCCD"
-            rules={[{ required: true, whitespace: true, message: "Vui lòng nhập số CCCD." }]}
+            rules={[
+              {
+                required: true,
+                whitespace: true,
+                max: 12,
+                message: "Vui lòng nhập số CCCD tối đa 12 ký tự.",
+              },
+            ]}
           >
             <Input />
           </Form.Item>
@@ -1477,12 +1485,12 @@ function AdminDepartmentCatalog() {
                 required: true,
                 type: "integer",
                 min: 0,
-                max: 20,
-                message: "Nhập số tầng từ 0 đến 20.",
+                max: 5,
+                message: "Nhập số tầng từ 0 đến 5.",
               },
             ]}
           >
-            <InputNumber min={0} max={20} style={{ width: "100%" }} />
+            <InputNumber min={0} max={5} style={{ width: "100%" }} />
           </Form.Item>
 
           <Form.Item name="avgServiceTimeMin" label="Thời gian phục vụ TB (phút)">
