@@ -13,6 +13,7 @@ export default async function DashboardPage() {
   if (session.state === "unauthenticated") redirect(ROUTES.LOGIN);
   if (session.state === "refresh-required") return <SessionRecovery />;
   if (session.state === "unavailable") return <SessionError />;
+  if (session.user.mustChangePassword) redirect(ROUTES.ACTIVATE_ACCOUNT);
   const workspace = workspaceForRole(session.user.role);
   if (!workspace) return <UnsupportedWorkspace />;
   if (workspace === "patient" && !session.user.profileComplete) redirect(ROUTES.PATIENT_PROFILE);

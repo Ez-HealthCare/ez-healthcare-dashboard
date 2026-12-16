@@ -21,6 +21,7 @@ export const AUTH_PATHS = {
   LOGOUT: "logout",
   REFRESH: "refresh",
   ME: "me",
+  CHANGE_INITIAL_PASSWORD: "change-initial-password",
 } as const;
 
 export const AUTH_POST_PATHS = [
@@ -33,6 +34,7 @@ export const AUTH_POST_PATHS = [
   AUTH_PATHS.REFRESH,
   AUTH_PATHS.LOGOUT,
   AUTH_PATHS.SESSION,
+  AUTH_PATHS.CHANGE_INITIAL_PASSWORD,
 ] as const;
 
 export const ACCESS_COOKIE = AUTH_COOKIE_NAMES[0];

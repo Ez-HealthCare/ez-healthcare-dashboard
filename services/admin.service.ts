@@ -8,7 +8,11 @@ export interface AdminUserItem {
   role: string;
   nationalId?: string;
   gender?: string;
+  dateOfBirth?: string;
   isActive: boolean;
+  mustChangePassword?: boolean;
+  activationEmailSent?: boolean;
+  debugTemporaryPassword?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -217,11 +221,11 @@ export const adminService = {
   createStaffUser: (payload: {
     name: string;
     email: string;
-    password: string;
     role: string;
     phone?: string;
     nationalId?: string;
     gender?: string;
+    dateOfBirth?: string;
   }) => http.post<AdminUserItem>(path("admin/users"), payload).then((r) => r.data),
 
   updateStaffUser: (
