@@ -1,6 +1,8 @@
 import { HttpError } from "./api/http";
 
 const messages: Record<string, string> = {
+  RECEPTION_DESK_BUSY:
+    "Quầy đang tiếp nhận một người bệnh. Hãy hoàn tất xác minh hoặc xử lý lượt đang gọi trước khi gọi số tiếp theo.",
   ROOM_SCHEDULE_MISSING:
     "Phòng chưa có lịch bác sĩ tiếp nhận trong ca này. Vui lòng nhờ Admin phân lịch hoặc chọn phòng phù hợp khác.",
   VISIT_DAY_CLOSED:
