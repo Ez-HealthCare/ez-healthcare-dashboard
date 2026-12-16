@@ -61,7 +61,15 @@ export function ReceptionWorkspace({ section = "" }: { section?: string }) {
   const desk = useClinicalData(clinicalActions.receptionDesk, 15000);
   const counterOpen = !!desk.data?.acceptingCalls;
   const deskInShift = !!desk.data?.inShift;
-  const busy = !!desk.data?.occupied;
+  const heldByDesk = (queue.data || []).find(
+    (visit) =>
+      visit.ticketStatus === "CALLED" &&
+      visit.status === "HALL_WAITING" &&
+      !!desk.data?.code &&
+      visit.receptionDeskCode === desk.data.code
+  );
+  const currentVisitId = desk.data?.currentVisitId || heldByDesk?.visitId;
+  const busy = !!desk.data?.occupied || !!heldByDesk;
   const canReceiveNew = deskInShift && counterOpen && !desk.error;
   const [deskPending, setDeskPending] = useState(false);
   const deskLock = useRef(false);
@@ -117,18 +125,33 @@ export function ReceptionWorkspace({ section = "" }: { section?: string }) {
     }
   };
 
-  const runQueueAction = async (action: () => Promise<unknown>, success: string) => {
+  const runQueueAction = async (
+    action: () => Promise<unknown>,
+    success: string,
+    selectCalled = false
+  ) => {
     if (actionLock.current) return false;
     actionLock.current = true;
     setActionError("");
     try {
       setActing(true);
-      await action();
-      toast.success(success);
+      const result = await action();
+      if (
+        selectCalled &&
+        result &&
+        typeof result === "object" &&
+        "visitId" in result &&
+        typeof result.visitId === "string"
+      ) {
+        setSelectedId(result.visitId);
+      }
+      void toast.success(success);
       await Promise.all([queue.refresh(), desk.refresh()]);
       return true;
     } catch (error) {
-      setActionError(clinicalErrorMessage(error));
+      const message = clinicalErrorMessage(error);
+      setActionError(message);
+      void toast.error(message);
       await Promise.allSettled([desk.refresh(), queue.refresh()]);
       return false;
     } finally {
@@ -153,7 +176,10 @@ export function ReceptionWorkspace({ section = "" }: { section?: string }) {
       setVerificationVisit({ ...visit, ...started });
       setVerificationOpen(true);
     } catch (error) {
-      setActionError(clinicalErrorMessage(error));
+      const message = clinicalErrorMessage(error);
+      setActionError(message);
+      void toast.error(message);
+      await Promise.allSettled([desk.refresh(), queue.refresh()]);
     } finally {
       verificationLock.current = false;
       setVerificationPending(false);
@@ -390,7 +416,8 @@ export function ReceptionWorkspace({ section = "" }: { section?: string }) {
                 nextVisit &&
                 void runQueueAction(
                   () => clinicalActions.callNextReceptionTicket(),
-                  `Đã gọi số ${nextVisit.hallTicketNumber}.`
+                  `Đã gọi số ${nextVisit.hallTicketNumber}.`,
+                  true
                 )
               }
               type="primary"
@@ -403,7 +430,7 @@ export function ReceptionWorkspace({ section = "" }: { section?: string }) {
                 disabled={
                   acting ||
                   !selected ||
-                  (desk.data?.workflowEnabled && desk.data.currentVisitId !== selected.visitId) ||
+                  (desk.data?.workflowEnabled && currentVisitId !== selected.visitId) ||
                   selected.ticketStatus !== "CALLED" ||
                   selected.status !== "HALL_WAITING"
                 }
@@ -417,7 +444,7 @@ export function ReceptionWorkspace({ section = "" }: { section?: string }) {
                   !canReceiveNew ||
                   !selected ||
                   selected.status !== "HALL_WAITING" ||
-                  (busy && desk.data?.currentVisitId !== selected.visitId) ||
+                  (busy && currentVisitId !== selected.visitId) ||
                   !!selected.verificationStartedAt ||
                   !["CALLED", "PAUSED"].includes(selected.ticketStatus || "")
                 }
@@ -550,11 +577,19 @@ export function ReceptionWorkspace({ section = "" }: { section?: string }) {
                     </div>
                   </div>
                 </section>
+                {selected.receptionWorkflowEnabled &&
+                  (selected.ticketStatus !== "CALLED" || currentVisitId !== selected.visitId) && (
+                    <p role="status">Chỉ mở xác minh lượt đang được gọi tại quầy của bạn.</p>
+                  )}
                 <Button
                   type="primary"
                   block
                   className={styles.openVerification}
-                  disabled={verificationPending}
+                  disabled={
+                    verificationPending ||
+                    (!!selected.receptionWorkflowEnabled &&
+                      (selected.ticketStatus !== "CALLED" || currentVisitId !== selected.visitId))
+                  }
                   loading={verificationPending}
                   onClick={() => {
                     void openVerification(selected);

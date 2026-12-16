@@ -672,15 +672,19 @@ function WaitNotice({
         <>
           <p className={styles.waitMain}>
             <strong>{minutes <= 0 ? "Sắp đến lượt" : `Khoảng ${minutes} phút`}</strong>
-            {minutes > 0 && <> · Dự kiến đến lượt lúc {clock}</>}
           </p>
-          <p className={styles.waitDetail}>Thời gian có thể thay đổi tùy tình hình tiếp nhận.</p>
+          {minutes > 0 && <p className={styles.waitTime}>Dự kiến đến lượt lúc {clock}</p>}
         </>
       ) : (
         <p className={styles.waitMessage}>{formatReceptionEta(eta, service)}</p>
       )}
       {"waitingAhead" in eta && eta.waitingAhead != null && eta.waitingAhead > 0 && (
-        <p className={styles.waitDetail}>Còn {eta.waitingAhead} người đang chờ trước bạn.</p>
+        <p className={styles.waitAhead}>
+          Còn <strong>{eta.waitingAhead} người</strong> đang chờ trước bạn.
+        </p>
+      )}
+      {hasEstimate && startsAt && Number.isFinite(minutes) && (
+        <p className={styles.waitDetail}>Thời gian có thể thay đổi tùy tình hình tiếp nhận.</p>
       )}
     </div>
   );

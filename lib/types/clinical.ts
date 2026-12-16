@@ -125,6 +125,7 @@ export interface UpdatePatientProfileInput {
 }
 
 export interface ReceptionVisit {
+  receptionDeskCode?: string | null;
   verificationStartedAt?: string | null;
   receptionWorkflowEnabled?: boolean;
   intakeCompletedAt?: string | null;
