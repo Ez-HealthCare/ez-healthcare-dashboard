@@ -2,6 +2,7 @@ export const ROUTES = {
   HOME: "/",
   LOGIN: "/login",
   REGISTER: "/register",
+  ACTIVATE_ACCOUNT: "/activate-account",
   DASHBOARD: "/dashboard",
   PATIENT: "/dashboard/patient",
   PATIENT_PROFILE: "/dashboard/patient/profile",

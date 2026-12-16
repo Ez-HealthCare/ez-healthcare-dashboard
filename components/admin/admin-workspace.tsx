@@ -77,11 +77,11 @@ const ROLE_LABELS: Record<string, string> = {
 interface CreateStaffFormValues {
   name: string;
   email: string;
-  password: string;
   role: string;
   phone?: string;
   nationalId?: string;
   gender?: string;
+  dateOfBirth?: string;
 }
 
 interface UpdateStaffFormValues {
@@ -301,8 +301,12 @@ function AdminUsersSection() {
 
   const handleCreateStaff = guard(async (values: CreateStaffFormValues) => {
     try {
-      await adminActions.createStaffUser(values);
-      message.success("Tạo tài khoản nhân viên y tế thành công!");
+      const created = await adminActions.createStaffUser(values);
+      message.success(
+        created.debugTemporaryPassword
+          ? `Đã tạo tài khoản (chế độ dev — mật khẩu tạm: ${created.debugTemporaryPassword}).`
+          : "Đã tạo tài khoản và gửi thông tin kèm mật khẩu tạm qua email!"
+      );
       setCreateModalOpen(false);
       createForm.resetFields();
       void refresh();
@@ -413,11 +417,13 @@ function AdminUsersSection() {
       dataIndex: "isActive",
       key: "isActive",
       width: 145,
-      render: (active: boolean) =>
-        active ? (
-          <Badge status="success" text="Hoạt động" />
-        ) : (
+      render: (active: boolean, record: AdminUserItem) =>
+        !active ? (
           <Badge status="error" text="Đã khóa" />
+        ) : record.mustChangePassword ? (
+          <Badge status="warning" text="Chờ kích hoạt" />
+        ) : (
+          <Badge status="success" text="Hoạt động" />
         ),
     },
     {
@@ -606,17 +612,6 @@ function AdminUsersSection() {
           </Form.Item>
 
           <Form.Item
-            name="password"
-            label="Mật khẩu khởi tạo"
-            rules={[
-              { required: true, message: "Vui lòng nhập mật khẩu" },
-              { min: 6, message: "Mật khẩu tối thiểu 6 ký tự" },
-            ]}
-          >
-            <Input.Password placeholder="Tối thiểu 6 ký tự" />
-          </Form.Item>
-
-          <Form.Item
             name="role"
             label="Vai trò hệ thống (RBAC)"
             rules={[{ required: true, message: "Vui lòng chọn vai trò" }]}
@@ -630,6 +625,10 @@ function AdminUsersSection() {
                 { label: "Kỹ thuật viên Cận lâm sàng (LAB_TECHNICIAN)", value: "LAB_TECHNICIAN" },
               ]}
             />
+          </Form.Item>
+
+          <Form.Item name="dateOfBirth" label="Ngày sinh">
+            <Input type="date" />
           </Form.Item>
 
           <Form.Item name="phone" label="Số điện thoại liên hệ">
@@ -646,6 +645,13 @@ function AdminUsersSection() {
               <Radio value="FEMALE">Nữ</Radio>
             </Radio.Group>
           </Form.Item>
+
+          <Alert
+            type="info"
+            showIcon
+            style={{ gridColumn: "1 / -1", marginBottom: 8 }}
+            title="Hệ thống sẽ tự sinh mật khẩu tạm thời và gửi cùng thông tin cá nhân tới email trên. Nhân viên cần đăng nhập và đổi mật khẩu lần đầu để kích hoạt tài khoản trước khi nhận lịch trực."
+          />
 
           <div className={styles.formActions}>
             <Button disabled={pending} onClick={() => setCreateModalOpen(false)}>
