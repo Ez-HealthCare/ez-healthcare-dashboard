@@ -10,6 +10,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
   if (session.state === "unauthenticated") redirect(ROUTES.LOGIN);
   if (session.state === "refresh-required") return <SessionRecovery />;
   if (session.state === "unavailable") return <SessionError />;
+  if (session.user.mustChangePassword) redirect(ROUTES.ACTIVATE_ACCOUNT);
   // Every page also checks access; layouts can be reused across client navigations.
   return <AuthGate initialUser={session.user}>{children}</AuthGate>;
 }

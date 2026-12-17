@@ -26,6 +26,9 @@ function authError(error: unknown, path: AuthPath): AuthError {
     );
   }
   if (status === 401) {
+    if (path === AUTH_PATHS.CHANGE_INITIAL_PASSWORD) {
+      return new AuthError(raw || "Mật khẩu tạm thời không chính xác.", status);
+    }
     return new AuthError(
       path === AUTH_PATHS.STAFF_LOGIN || path === AUTH_PATHS.LOGIN
         ? "Email hoặc mật khẩu không đúng, hoặc tài khoản không hoạt động."
@@ -42,6 +45,7 @@ function authError(error: unknown, path: AuthPath): AuthError {
   if (/expired/i.test(raw))
     return new AuthError("Mã OTP đã hết hạn. Vui lòng yêu cầu mã mới.", status);
   if (/OTP/i.test(raw)) return new AuthError("Mã OTP không đúng hoặc đã được sử dụng.", status);
+  if (path === AUTH_PATHS.CHANGE_INITIAL_PASSWORD && raw) return new AuthError(raw, status);
   return new AuthError("Thông tin chưa hợp lệ. Vui lòng kiểm tra và thử lại.", status);
 }
 
@@ -93,5 +97,7 @@ export const authService = {
     ),
   verifyPatientOtp: (body: { email: string; otpCode: string; rememberMe: boolean }) =>
     request(AUTH_PATHS.VERIFY_OTP, body),
+  changeInitialPassword: (body: { newPassword: string }) =>
+    request(AUTH_PATHS.CHANGE_INITIAL_PASSWORD, body),
   logout: () => request(AUTH_PATHS.LOGOUT),
 };

@@ -74,17 +74,55 @@ const ROLE_LABELS: Record<string, string> = {
   PATIENT: "Bệnh nhân",
 };
 
+function SpecialtyField({ room = false }: { room?: boolean }) {
+  const { data, loading, error, refresh } = useAdminData(adminActions.getSpecialties, 0);
+  return (
+    <Form.Item noStyle shouldUpdate>
+      {({ getFieldValue }) => {
+        if (
+          room ? getFieldValue("roomType") !== "CONSULTATION" : getFieldValue("role") !== "DOCTOR"
+        )
+          return null;
+        return (
+          <Form.Item
+            name="specialtyId"
+            label="Chuyên khoa"
+            preserve={false}
+            rules={[{ required: true, message: "Vui lòng chọn chuyên khoa" }]}
+            extra={
+              error ? (
+                <Button type="link" onClick={() => void refresh()}>
+                  Không tải được chuyên khoa. Thử lại
+                </Button>
+              ) : undefined
+            }
+          >
+            <Select
+              placeholder="Chọn chuyên khoa"
+              loading={loading}
+              disabled={!!error}
+              options={data?.map((s) => ({ value: s.id, label: s.name }))}
+            />
+          </Form.Item>
+        );
+      }}
+    </Form.Item>
+  );
+}
+
 interface CreateStaffFormValues {
+  specialtyId?: string;
   name: string;
   email: string;
-  password: string;
   role: string;
   phone?: string;
   nationalId?: string;
   gender?: string;
+  dateOfBirth?: string;
 }
 
 interface UpdateStaffFormValues {
+  specialtyId?: string;
   name?: string;
   phone?: string;
   role?: string;
@@ -94,6 +132,7 @@ interface UpdateStaffFormValues {
 }
 
 interface RoleChangeFormValues {
+  specialtyId?: string;
   role: string;
   roleChangeReason: string;
   confirmAdminGrant?: boolean;
@@ -105,6 +144,7 @@ function adminErrorMessage(error: unknown) {
 }
 
 interface DepartmentFormValues {
+  specialtyId?: string;
   code?: string;
   name: string;
   roomType: string;
@@ -301,8 +341,12 @@ function AdminUsersSection() {
 
   const handleCreateStaff = guard(async (values: CreateStaffFormValues) => {
     try {
-      await adminActions.createStaffUser(values);
-      message.success("Tạo tài khoản nhân viên y tế thành công!");
+      const created = await adminActions.createStaffUser(values);
+      message.success(
+        created.debugTemporaryPassword
+          ? `Đã tạo tài khoản (chế độ dev — mật khẩu tạm: ${created.debugTemporaryPassword}).`
+          : "Đã tạo tài khoản và gửi thông tin kèm mật khẩu tạm qua email!"
+      );
       setCreateModalOpen(false);
       createForm.resetFields();
       void refresh();
@@ -349,6 +393,11 @@ function AdminUsersSection() {
   const handleToggleStatus = guard(async (user: AdminUserItem) => {
     try {
       const nextStatus = !user.isActive;
+      if (nextStatus && user.role === "DOCTOR" && !user.specialtyId) {
+        setEditingUser(user);
+        message.info("Hãy lưu chuyên khoa cho bác sĩ trước khi mở khóa tài khoản.");
+        return;
+      }
       await adminActions.toggleUserStatus(user.id, nextStatus);
       message.success(
         nextStatus ? "Đã kích hoạt tài khoản" : "Đã vô hiệu hóa tài khoản và thu hồi phiên làm việc"
@@ -380,7 +429,7 @@ function AdminUsersSection() {
       width: 260,
       render: (name: string, record) => (
         <div>
-          <strong>{name}</strong>
+          <strong>{name}</strong> {record.staffCode && <Tag>{record.staffCode}</Tag>}
           <div style={{ fontSize: "12px", color: "#64748b" }}>{record.email}</div>
         </div>
       ),
@@ -413,11 +462,13 @@ function AdminUsersSection() {
       dataIndex: "isActive",
       key: "isActive",
       width: 145,
-      render: (active: boolean) =>
-        active ? (
-          <Badge status="success" text="Hoạt động" />
-        ) : (
+      render: (active: boolean, record: AdminUserItem) =>
+        !active ? (
           <Badge status="error" text="Đã khóa" />
+        ) : record.mustChangePassword ? (
+          <Badge status="warning" text="Chờ kích hoạt" />
+        ) : (
+          <Badge status="success" text="Hoạt động" />
         ),
     },
     {
@@ -441,13 +492,7 @@ function AdminUsersSection() {
               pending ||
               record.id === identity.id ||
               record.role === "PATIENT" ||
-              record.accountOrigin !== "STAFF" ||
               record.role === "EMERGENCY_STAFF"
-            }
-            title={
-              record.accountOrigin === "UNVERIFIED"
-                ? "Cần đối soát nguồn gốc tài khoản trước khi đổi vai trò"
-                : undefined
             }
             onClick={() => {
               setRoleError("");
@@ -499,7 +544,7 @@ function AdminUsersSection() {
       <div className={styles.filterBar}>
         <div className={styles.listFilters}>
           <Input.Search
-            placeholder="Tìm theo tên, email, SĐT, CCCD..."
+            placeholder="Tên, mã nhân viên, email, SĐT, CCCD..."
             allowClear
             aria-label="Từ khóa tìm kiếm"
             defaultValue={search}
@@ -612,17 +657,6 @@ function AdminUsersSection() {
           </Form.Item>
 
           <Form.Item
-            name="password"
-            label="Mật khẩu khởi tạo"
-            rules={[
-              { required: true, message: "Vui lòng nhập mật khẩu" },
-              { min: 6, message: "Mật khẩu tối thiểu 6 ký tự" },
-            ]}
-          >
-            <Input.Password placeholder="Tối thiểu 6 ký tự" />
-          </Form.Item>
-
-          <Form.Item
             name="role"
             label="Vai trò hệ thống (RBAC)"
             rules={[{ required: true, message: "Vui lòng chọn vai trò" }]}
@@ -638,12 +672,17 @@ function AdminUsersSection() {
             />
           </Form.Item>
 
+          <SpecialtyField />
+          <Form.Item name="dateOfBirth" label="Ngày sinh">
+            <Input type="date" />
+          </Form.Item>
+
           <Form.Item name="phone" label="Số điện thoại liên hệ">
-            <Input placeholder="0912345678" />
+            <Input maxLength={10} placeholder="0912345678" />
           </Form.Item>
 
           <Form.Item name="nationalId" label="Số CCCD / CMND">
-            <Input placeholder="079201000123" />
+            <Input maxLength={12} placeholder="079201000123" />
           </Form.Item>
 
           <Form.Item name="gender" label="Giới tính">
@@ -652,6 +691,13 @@ function AdminUsersSection() {
               <Radio value="FEMALE">Nữ</Radio>
             </Radio.Group>
           </Form.Item>
+
+          <Alert
+            type="info"
+            showIcon
+            style={{ gridColumn: "1 / -1", marginBottom: 8 }}
+            title="Hệ thống sẽ tự sinh mật khẩu tạm thời và gửi cùng thông tin cá nhân tới email trên. Nhân viên cần đăng nhập và đổi mật khẩu lần đầu để kích hoạt tài khoản trước khi nhận lịch trực."
+          />
 
           <div className={styles.formActions}>
             <Button disabled={pending} onClick={() => setCreateModalOpen(false)}>
@@ -687,6 +733,7 @@ function AdminUsersSection() {
                   name: editingUser.name,
                   phone: editingUser.phone,
                   role: editingUser.role,
+                  specialtyId: editingUser.specialtyId,
                   nationalId: editingUser.nationalId,
                   gender: editingUser.gender,
                   isActive: editingUser.isActive,
@@ -708,7 +755,7 @@ function AdminUsersSection() {
             name="role"
             label="Vai trò hệ thống"
             extra={
-              editingUser?.role === "PATIENT" || editingUser?.accountOrigin === "PATIENT"
+              editingUser?.role === "PATIENT"
                 ? "Vai trò Patient cố định theo nguồn gốc tài khoản."
                 : "Dùng thao tác Đổi vai trò trong danh sách để kiểm tra bàn giao và xác nhận riêng."
             }
@@ -728,10 +775,18 @@ function AdminUsersSection() {
             />
           </Form.Item>
 
+          <SpecialtyField />
           <Form.Item
             name="phone"
             label="Số điện thoại"
-            rules={[{ required: true, whitespace: true, message: "Vui lòng nhập số điện thoại." }]}
+            rules={[
+              {
+                required: true,
+                whitespace: true,
+                max: 10,
+                message: "Vui lòng nhập số điện thoại tối đa 10 ký tự.",
+              },
+            ]}
           >
             <Input />
           </Form.Item>
@@ -739,7 +794,14 @@ function AdminUsersSection() {
           <Form.Item
             name="nationalId"
             label="Số CCCD"
-            rules={[{ required: true, whitespace: true, message: "Vui lòng nhập số CCCD." }]}
+            rules={[
+              {
+                required: true,
+                whitespace: true,
+                max: 12,
+                message: "Vui lòng nhập số CCCD tối đa 12 ký tự.",
+              },
+            ]}
           >
             <Input />
           </Form.Item>
@@ -842,6 +904,7 @@ function AdminUsersSection() {
                 .map((value) => ({ value, label: ROLE_LABELS[value] }))}
             />
           </Form.Item>
+          <SpecialtyField />
           {selectedRole === "ADMIN" && (
             <Alert
               type="warning"
@@ -1112,6 +1175,7 @@ function AdminDepartmentCatalog() {
           code: values.code!,
           name: values.name,
           roomType: values.roomType,
+          specialtyId: values.specialtyId,
           floor: values.floor,
           avgServiceTimeMin: values.avgServiceTimeMin,
           maxQuotaPerSlot: values.maxQuotaPerSlot,
@@ -1468,6 +1532,7 @@ function AdminDepartmentCatalog() {
             <Select options={ROOM_TYPE_OPTIONS} />
           </Form.Item>
 
+          <SpecialtyField room />
           <Form.Item
             name="floor"
             label="Tầng"
@@ -1477,12 +1542,12 @@ function AdminDepartmentCatalog() {
                 required: true,
                 type: "integer",
                 min: 0,
-                max: 20,
-                message: "Nhập số tầng từ 0 đến 20.",
+                max: 5,
+                message: "Nhập số tầng từ 0 đến 5.",
               },
             ]}
           >
-            <InputNumber min={0} max={20} style={{ width: "100%" }} />
+            <InputNumber min={0} max={5} style={{ width: "100%" }} />
           </Form.Item>
 
           <Form.Item name="avgServiceTimeMin" label="Thời gian phục vụ TB (phút)">
@@ -1637,8 +1702,11 @@ function AdminSchedulesSection() {
     60_000
   );
 
-  const doctors = doctorsState.data?.items || [];
-  const receptionists = receptionistsState.data?.items || [];
+  const doctors =
+    doctorsState.data?.items.filter((d) => !d.mustChangePassword && d.specialtyId) ?? [];
+  const selectedDoctorId = Form.useWatch("doctorId", doctorForm);
+  const selectedDoctor = doctors.find((d) => d.id === selectedDoctorId);
+  const receptionists = receptionistsState.data?.items.filter((r) => !r.mustChangePassword) ?? [];
   const departments = (deptsState.data || []).filter(
     (d) => d.roomType === "CONSULTATION" && d.isActive
   );
@@ -1892,6 +1960,7 @@ function AdminSchedulesSection() {
           >
             <Select
               placeholder="Chọn bác sĩ"
+              onChange={() => doctorForm.resetFields(["departmentCode"])}
               options={doctors.map((d) => ({
                 label: `${d.name} (${d.email})`,
                 value: d.id,
@@ -1906,10 +1975,14 @@ function AdminSchedulesSection() {
           >
             <Select
               placeholder="Chọn phòng khám"
-              options={departments.map((dept) => ({
-                label: `${dept.code} - ${dept.name}`,
-                value: dept.code,
-              }))}
+              disabled={!selectedDoctor}
+              notFoundContent="Không có phòng khám phù hợp với chuyên khoa"
+              options={departments
+                .filter((dept) => dept.specialtyId === selectedDoctor?.specialtyId)
+                .map((dept) => ({
+                  label: `${dept.code} - ${dept.name}`,
+                  value: dept.code,
+                }))}
             />
           </Form.Item>
 

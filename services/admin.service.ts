@@ -1,7 +1,8 @@
 import { http } from "@/lib/api/http";
 
 export interface AdminUserItem {
-  accountOrigin?: "PATIENT" | "STAFF" | "UNVERIFIED";
+  staffCode?: string;
+  specialtyId?: string | null;
   id: string;
   name: string;
   email: string;
@@ -9,7 +10,11 @@ export interface AdminUserItem {
   role: string;
   nationalId?: string;
   gender?: string;
+  dateOfBirth?: string;
   isActive: boolean;
+  mustChangePassword?: boolean;
+  activationEmailSent?: boolean;
+  debugTemporaryPassword?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -49,6 +54,7 @@ export interface DepartmentClosureCheck {
   work: { visits: number; steps: number; tickets: number };
 }
 export interface AdminDepartmentItem {
+  specialtyId?: string | null;
   archivedAt?: string | null;
   id: string;
   code: string;
@@ -218,11 +224,12 @@ export const adminService = {
   createStaffUser: (payload: {
     name: string;
     email: string;
-    password: string;
     role: string;
+    specialtyId?: string;
     phone?: string;
     nationalId?: string;
     gender?: string;
+    dateOfBirth?: string;
   }) => http.post<AdminUserItem>(path("admin/users"), payload).then((r) => r.data),
 
   updateStaffUser: (
@@ -231,6 +238,7 @@ export const adminService = {
       name?: string;
       phone?: string;
       role?: string;
+      specialtyId?: string;
       expectedRole?: string;
       roleChangeReason?: string;
       confirmAdminGrant?: boolean;
@@ -253,6 +261,10 @@ export const adminService = {
       })
       .then((r) => r.data),
 
+  getSpecialties: () =>
+    http
+      .get<{ id: string; code: string; name: string }[]>(path("admin/specialties"))
+      .then((r) => r.data),
   getDepartments: () =>
     http.get<AdminDepartmentItem[]>(path("admin/departments")).then((r) => r.data),
 
@@ -274,6 +286,7 @@ export const adminService = {
     code: string;
     name: string;
     roomType: string;
+    specialtyId?: string;
     floor?: number;
     avgServiceTimeMin?: number;
     maxQuotaPerSlot?: number;
@@ -293,6 +306,7 @@ export const adminService = {
     payload: {
       name?: string;
       roomType?: string;
+      specialtyId?: string;
       floor?: number;
       avgServiceTimeMin?: number;
       maxQuotaPerSlot?: number;

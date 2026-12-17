@@ -6,6 +6,7 @@ import { WORKSPACES, workspaceForRole } from "@/lib/constants/workspaces";
 import type { UserProfile } from "@/lib/auth";
 
 function targetRouteForUser(user: UserProfile): string {
+  if (user.mustChangePassword) return ROUTES.ACTIVATE_ACCOUNT;
   const workspace = workspaceForRole(user.role);
   if (!workspace) return ROUTES.DASHBOARD;
   if (workspace === "patient" && !user.profileComplete) return ROUTES.PATIENT_PROFILE;

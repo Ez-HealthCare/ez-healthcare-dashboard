@@ -550,10 +550,10 @@ export function ServicePointManager({
                 <Input aria-label="Loại điểm" value={labels[editing.kind]} disabled />
               </Form.Item>
               <Form.Item
-                label="Mã 01–99"
+                label="Mã 01–10"
                 extra="Loại và mã định danh được giữ cố định. Bạn có thể sửa tên và vị trí của điểm."
               >
-                <Input aria-label="Mã 01–99" value={editing.code} disabled />
+                <Input aria-label="Mã 01–10" value={editing.code} disabled />
               </Form.Item>
             </>
           ) : (
@@ -565,10 +565,10 @@ export function ServicePointManager({
               </Form.Item>
               <Form.Item
                 name="code"
-                label="Mã 01–99"
+                label="Mã 01–10"
                 rules={[
                   { required: true },
-                  { pattern: /^(0[1-9]|[1-9][0-9])$/, message: "Nhập 2 chữ số từ 01 đến 99." },
+                  { pattern: /^(0[1-9]|10)$/, message: "Nhập 2 chữ số từ 01 đến 10." },
                 ]}
               >
                 <Input maxLength={2} />
