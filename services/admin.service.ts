@@ -138,7 +138,6 @@ export interface AuditLogItem {
   targetEntityType: string;
   targetEntityId: string;
   metadata?: Record<string, unknown>;
-  ipAddress?: string;
   createdAt: string;
 }
 
