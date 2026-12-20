@@ -112,13 +112,6 @@ export function AdminAuditSection() {
       ),
     },
     {
-      title: "Địa chỉ IP",
-      dataIndex: "ipAddress",
-      key: "ipAddress",
-      width: 130,
-      render: (ip?: string) => ip || "—",
-    },
-    {
       title: "Chi tiết",
       key: "actions",
       width: 90,
@@ -197,7 +190,7 @@ export function AdminAuditSection() {
       <div className={styles.tableCard}>
         <p className={styles.tableHint}>Cuộn ngang để xem đầy đủ các cột.</p>
         <Table
-          scroll={{ x: 1040 }}
+          scroll={{ x: 910 }}
           tableLayout="fixed"
           locale={{ emptyText: error ? "Dữ liệu chưa tải được." : "Không có sự kiện phù hợp." }}
           dataSource={data?.items || []}

@@ -74,7 +74,44 @@ const ROLE_LABELS: Record<string, string> = {
   PATIENT: "Bệnh nhân",
 };
 
+function SpecialtyField({ room = false }: { room?: boolean }) {
+  const { data, loading, error, refresh } = useAdminData(adminActions.getSpecialties, 0);
+  return (
+    <Form.Item noStyle shouldUpdate>
+      {({ getFieldValue }) => {
+        if (
+          room ? getFieldValue("roomType") !== "CONSULTATION" : getFieldValue("role") !== "DOCTOR"
+        )
+          return null;
+        return (
+          <Form.Item
+            name="specialtyId"
+            label="Chuyên khoa"
+            preserve={false}
+            rules={[{ required: true, message: "Vui lòng chọn chuyên khoa" }]}
+            extra={
+              error ? (
+                <Button type="link" onClick={() => void refresh()}>
+                  Không tải được chuyên khoa. Thử lại
+                </Button>
+              ) : undefined
+            }
+          >
+            <Select
+              placeholder="Chọn chuyên khoa"
+              loading={loading}
+              disabled={!!error}
+              options={data?.map((s) => ({ value: s.id, label: s.name }))}
+            />
+          </Form.Item>
+        );
+      }}
+    </Form.Item>
+  );
+}
+
 interface CreateStaffFormValues {
+  specialtyId?: string;
   name: string;
   email: string;
   role: string;
@@ -85,6 +122,7 @@ interface CreateStaffFormValues {
 }
 
 interface UpdateStaffFormValues {
+  specialtyId?: string;
   name?: string;
   phone?: string;
   role?: string;
@@ -94,6 +132,7 @@ interface UpdateStaffFormValues {
 }
 
 interface RoleChangeFormValues {
+  specialtyId?: string;
   role: string;
   roleChangeReason: string;
   confirmAdminGrant?: boolean;
@@ -105,6 +144,7 @@ function adminErrorMessage(error: unknown) {
 }
 
 interface DepartmentFormValues {
+  specialtyId?: string;
   code?: string;
   name: string;
   roomType: string;
@@ -353,6 +393,11 @@ function AdminUsersSection() {
   const handleToggleStatus = guard(async (user: AdminUserItem) => {
     try {
       const nextStatus = !user.isActive;
+      if (nextStatus && user.role === "DOCTOR" && !user.specialtyId) {
+        setEditingUser(user);
+        message.info("Hãy lưu chuyên khoa cho bác sĩ trước khi mở khóa tài khoản.");
+        return;
+      }
       await adminActions.toggleUserStatus(user.id, nextStatus);
       message.success(
         nextStatus ? "Đã kích hoạt tài khoản" : "Đã vô hiệu hóa tài khoản và thu hồi phiên làm việc"
@@ -384,7 +429,7 @@ function AdminUsersSection() {
       width: 260,
       render: (name: string, record) => (
         <div>
-          <strong>{name}</strong>
+          <strong>{name}</strong> {record.staffCode && <Tag>{record.staffCode}</Tag>}
           <div style={{ fontSize: "12px", color: "#64748b" }}>{record.email}</div>
         </div>
       ),
@@ -499,7 +544,7 @@ function AdminUsersSection() {
       <div className={styles.filterBar}>
         <div className={styles.listFilters}>
           <Input.Search
-            placeholder="Tìm theo tên, email, SĐT, CCCD..."
+            placeholder="Tên, mã nhân viên, email, SĐT, CCCD..."
             allowClear
             aria-label="Từ khóa tìm kiếm"
             defaultValue={search}
@@ -627,6 +672,7 @@ function AdminUsersSection() {
             />
           </Form.Item>
 
+          <SpecialtyField />
           <Form.Item name="dateOfBirth" label="Ngày sinh">
             <Input type="date" />
           </Form.Item>
@@ -687,6 +733,7 @@ function AdminUsersSection() {
                   name: editingUser.name,
                   phone: editingUser.phone,
                   role: editingUser.role,
+                  specialtyId: editingUser.specialtyId,
                   nationalId: editingUser.nationalId,
                   gender: editingUser.gender,
                   isActive: editingUser.isActive,
@@ -728,6 +775,7 @@ function AdminUsersSection() {
             />
           </Form.Item>
 
+          <SpecialtyField />
           <Form.Item
             name="phone"
             label="Số điện thoại"
@@ -856,6 +904,7 @@ function AdminUsersSection() {
                 .map((value) => ({ value, label: ROLE_LABELS[value] }))}
             />
           </Form.Item>
+          <SpecialtyField />
           {selectedRole === "ADMIN" && (
             <Alert
               type="warning"
@@ -1126,6 +1175,7 @@ function AdminDepartmentCatalog() {
           code: values.code!,
           name: values.name,
           roomType: values.roomType,
+          specialtyId: values.specialtyId,
           floor: values.floor,
           avgServiceTimeMin: values.avgServiceTimeMin,
           maxQuotaPerSlot: values.maxQuotaPerSlot,
@@ -1482,6 +1532,7 @@ function AdminDepartmentCatalog() {
             <Select options={ROOM_TYPE_OPTIONS} />
           </Form.Item>
 
+          <SpecialtyField room />
           <Form.Item
             name="floor"
             label="Tầng"
@@ -1651,8 +1702,11 @@ function AdminSchedulesSection() {
     60_000
   );
 
-  const doctors = doctorsState.data?.items || [];
-  const receptionists = receptionistsState.data?.items || [];
+  const doctors =
+    doctorsState.data?.items.filter((d) => !d.mustChangePassword && d.specialtyId) ?? [];
+  const selectedDoctorId = Form.useWatch("doctorId", doctorForm);
+  const selectedDoctor = doctors.find((d) => d.id === selectedDoctorId);
+  const receptionists = receptionistsState.data?.items.filter((r) => !r.mustChangePassword) ?? [];
   const departments = (deptsState.data || []).filter(
     (d) => d.roomType === "CONSULTATION" && d.isActive
   );
@@ -1906,6 +1960,7 @@ function AdminSchedulesSection() {
           >
             <Select
               placeholder="Chọn bác sĩ"
+              onChange={() => doctorForm.resetFields(["departmentCode"])}
               options={doctors.map((d) => ({
                 label: `${d.name} (${d.email})`,
                 value: d.id,
@@ -1920,10 +1975,14 @@ function AdminSchedulesSection() {
           >
             <Select
               placeholder="Chọn phòng khám"
-              options={departments.map((dept) => ({
-                label: `${dept.code} - ${dept.name}`,
-                value: dept.code,
-              }))}
+              disabled={!selectedDoctor}
+              notFoundContent="Không có phòng khám phù hợp với chuyên khoa"
+              options={departments
+                .filter((dept) => dept.specialtyId === selectedDoctor?.specialtyId)
+                .map((dept) => ({
+                  label: `${dept.code} - ${dept.name}`,
+                  value: dept.code,
+                }))}
             />
           </Form.Item>
 
