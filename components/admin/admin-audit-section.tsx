@@ -12,19 +12,10 @@ import {
   type AuditLogItem,
 } from "@/hooks/use-admin";
 import { AdminLoadError } from "./admin-load-error";
+import { ROLE_COLORS } from "./admin-roles";
 import styles from "./admin-workspace.module.css";
 
 const { Title } = Typography;
-
-const ROLE_COLORS: Record<string, string> = {
-  ADMIN: "magenta",
-  DOCTOR: "purple",
-  NURSE: "cyan",
-  RECEPTIONIST: "orange",
-  LAB_TECHNICIAN: "blue",
-  EMERGENCY_STAFF: "volcano",
-  PATIENT: "green",
-};
 
 const ACTION_TAGS: Record<string, { color: string; label: string }> = {
   CHANGE_USER_ROLE: { color: "orange", label: "Thay đổi vai trò" },

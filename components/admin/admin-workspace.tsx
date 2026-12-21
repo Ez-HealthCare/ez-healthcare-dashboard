@@ -10,14 +10,13 @@ import { useState } from "react";
 import { useAdminMutation, useAdminSessionState } from "@/hooks/use-admin-interaction";
 import { AdminFormModal } from "./admin-form-modal";
 import { useAdminRouteTab } from "@/hooks/use-admin-route-tab";
-import { isPastAdminDate, isPastAdminShift, adminShiftPhase } from "@/lib/admin-schedule";
+import { isPastAdminShift, adminShiftPhase } from "@/lib/admin-schedule";
 import { useIdentity } from "@/hooks/use-auth-session";
 import {
   Alert,
   Badge,
   Button,
   Checkbox,
-  DatePicker,
   Form,
   Input,
   InputNumber,
@@ -41,6 +40,7 @@ import {
   useAdminData,
   type AdminDepartmentItem,
   type AdminUserItem,
+  type StaffProfileInput,
   type SystemConfigItem,
   type TriageRuleItem,
 } from "@/hooks/use-admin";
@@ -50,19 +50,12 @@ import { AdminShiftGrid } from "./admin-shift-grid";
 import { AdminPanelHeading } from "./admin-panel-heading";
 import { AdminOperationsOverview } from "./admin-operations-overview";
 import { AdminAuditSection } from "./admin-audit-section";
+import { ROLE_COLORS } from "./admin-roles";
+import { AdminShiftFields } from "./admin-shift-fields";
+import { filterDepartments } from "@/lib/admin-catalog";
 import styles from "./admin-workspace.module.css";
 
 const { Title } = Typography;
-
-const ROLE_COLORS: Record<string, string> = {
-  ADMIN: "magenta",
-  DOCTOR: "purple",
-  NURSE: "cyan",
-  RECEPTIONIST: "orange",
-  LAB_TECHNICIAN: "blue",
-  EMERGENCY_STAFF: "volcano",
-  PATIENT: "green",
-};
 
 const ROLE_LABELS: Record<string, string> = {
   ADMIN: "Quản trị viên",
@@ -110,26 +103,7 @@ function SpecialtyField({ room = false }: { room?: boolean }) {
   );
 }
 
-interface CreateStaffFormValues {
-  specialtyId?: string;
-  name: string;
-  email: string;
-  role: string;
-  phone?: string;
-  nationalId?: string;
-  gender?: string;
-  dateOfBirth?: string;
-}
-
-interface UpdateStaffFormValues {
-  specialtyId?: string;
-  name?: string;
-  phone?: string;
-  role?: string;
-  nationalId?: string;
-  gender?: string;
-  isActive?: boolean;
-}
+type CreateStaffFormValues = Parameters<typeof adminActions.createStaffUser>[0];
 
 interface RoleChangeFormValues {
   specialtyId?: string;
@@ -137,10 +111,6 @@ interface RoleChangeFormValues {
   roleChangeReason: string;
   confirmAdminGrant?: boolean;
   handoverConfirmed: boolean;
-}
-
-function adminErrorMessage(error: unknown) {
-  return adminErrorText(error);
 }
 
 interface DepartmentFormValues {
@@ -351,11 +321,11 @@ function AdminUsersSection() {
       createForm.resetFields();
       void refresh();
     } catch (err: unknown) {
-      message.error(adminErrorMessage(err));
+      message.error(adminErrorText(err));
     }
   });
 
-  const handleUpdateStaff = guard(async (values: UpdateStaffFormValues) => {
+  const handleUpdateStaff = guard(async (values: StaffProfileInput) => {
     if (!editingUser) return;
     try {
       const { role: _role, ...profile } = values;
@@ -364,7 +334,7 @@ function AdminUsersSection() {
       setEditingUser(null);
       void refresh();
     } catch (err: unknown) {
-      const msg = adminErrorMessage(err);
+      const msg = adminErrorText(err);
       message.error(msg);
     }
   });
@@ -384,7 +354,7 @@ function AdminUsersSection() {
       setSelectedRole(undefined);
       void refresh();
     } catch (error) {
-      setRoleError(adminErrorMessage(error));
+      setRoleError(adminErrorText(error));
     } finally {
       setRoleSaving(false);
     }
@@ -404,7 +374,7 @@ function AdminUsersSection() {
       );
       void refresh();
     } catch (err: unknown) {
-      const msg = adminErrorMessage(err);
+      const msg = adminErrorText(err);
       message.error(msg);
     }
   });
@@ -417,7 +387,7 @@ function AdminUsersSection() {
       setResettingUser(null);
       resetForm.resetFields();
     } catch (err: unknown) {
-      message.error(adminErrorMessage(err));
+      message.error(adminErrorText(err));
     }
   });
 
@@ -1083,24 +1053,12 @@ function AdminDepartmentCatalog() {
     setManagedPage(1);
     setArchivedPage(1);
   };
-  const normalizeRoomSearch = (value: string) =>
-    value
-      .normalize("NFD")
-      .replace(/[\u0300-\u036f]/g, "")
-      .replace(/đ/g, "d")
-      .replace(/Đ/g, "D")
-      .toLowerCase()
-      .trim();
-  const visibleDepartments = (departments ?? [])
-    .filter((room) => {
-      const query = normalizeRoomSearch(roomSearch);
-      return (
-        (!query || normalizeRoomSearch(`${room.code} ${room.name}`).includes(query)) &&
-        (!roomTypeFilter || room.roomType === roomTypeFilter) &&
-        (archivedView || !roomStatusFilter || room.isActive === (roomStatusFilter === "active"))
-      );
-    })
-    .sort((a, b) => a.code.localeCompare(b.code, "vi", { numeric: true, sensitivity: "base" }));
+  const visibleDepartments = filterDepartments(
+    departments ?? [],
+    roomSearch,
+    roomTypeFilter,
+    archivedView ? undefined : roomStatusFilter
+  );
   const [closure, setClosure] = useState<{
     room: AdminDepartmentItem;
     archive: boolean;
@@ -1115,7 +1073,7 @@ function AdminDepartmentCatalog() {
       const check = await adminActions.checkDepartmentClosure(room.id);
       setClosure({ room, archive, check });
     } catch (error) {
-      setClosure({ room, archive, error: adminErrorMessage(error) });
+      setClosure({ room, archive, error: adminErrorText(error) });
     } finally {
       setClosureLoading(false);
     }
@@ -1133,7 +1091,7 @@ function AdminDepartmentCatalog() {
       setClosure(null);
       await refresh();
     } catch (error) {
-      message.error(adminErrorMessage(error));
+      message.error(adminErrorText(error));
       await openClosure(closure.room, closure.archive);
     } finally {
       setDeletingId(null);
@@ -1146,7 +1104,7 @@ function AdminDepartmentCatalog() {
       message.success("Đã khôi phục phòng về Tạm dừng. Xem tại tab Đang quản lý.");
       await refresh();
     } catch (error) {
-      message.error(adminErrorMessage(error));
+      message.error(adminErrorText(error));
     } finally {
       setDeletingId(null);
     }
@@ -1158,7 +1116,7 @@ function AdminDepartmentCatalog() {
       message.success("Đã mở lại phòng. Hãy phân ca trước khi tiếp nhận bệnh nhân.");
       await refresh();
     } catch (error) {
-      message.error(adminErrorMessage(error));
+      message.error(adminErrorText(error));
     } finally {
       setDeletingId(null);
     }
@@ -1186,7 +1144,7 @@ function AdminDepartmentCatalog() {
       setEditingDept(null);
       void refresh();
     } catch (err: unknown) {
-      message.error(adminErrorMessage(err));
+      message.error(adminErrorText(err));
     }
   });
 
@@ -1726,7 +1684,7 @@ function AdminSchedulesSection() {
       doctorForm.resetFields();
       void schedulesState.refresh();
     } catch (err: unknown) {
-      message.error(adminErrorMessage(err));
+      message.error(adminErrorText(err));
     }
   });
 
@@ -1736,7 +1694,7 @@ function AdminSchedulesSection() {
       message.success("Đã hủy phân công ca trực bác sĩ.");
       void schedulesState.refresh();
     } catch (err: unknown) {
-      message.error(adminErrorMessage(err));
+      message.error(adminErrorText(err));
     }
   });
 
@@ -1753,7 +1711,7 @@ function AdminSchedulesSection() {
       receptionForm.resetFields();
       void receptionShiftsState.refresh();
     } catch (err: unknown) {
-      message.error(adminErrorMessage(err));
+      message.error(adminErrorText(err));
     }
   });
 
@@ -1763,7 +1721,7 @@ function AdminSchedulesSection() {
       message.success("Đã hủy phân công quầy tiếp đón.");
       void receptionShiftsState.refresh();
     } catch (err: unknown) {
-      message.error(adminErrorMessage(err));
+      message.error(adminErrorText(err));
     }
   });
 
@@ -1986,30 +1944,7 @@ function AdminSchedulesSection() {
             />
           </Form.Item>
 
-          <Form.Item
-            name="shiftDate"
-            label="Ngày trực"
-            rules={[{ required: true, message: "Vui lòng chọn ngày trực" }]}
-          >
-            <DatePicker
-              style={{ width: "100%" }}
-              format="DD/MM/YYYY"
-              disabledDate={(date) => isPastAdminDate(date.format("YYYY-MM-DD"))}
-            />
-          </Form.Item>
-
-          <Form.Item
-            name="shiftType"
-            label="Ca trực"
-            rules={[{ required: true, message: "Vui lòng chọn ca trực" }]}
-          >
-            <Select
-              options={[
-                { label: "Ca Sáng (07:00 - 11:30)", value: "MORNING" },
-                { label: "Ca Chiều (13:00 - 17:00)", value: "AFTERNOON" },
-              ]}
-            />
-          </Form.Item>
+          <AdminShiftFields />
 
           <Form.Item
             name="maxQuota"
@@ -2086,30 +2021,7 @@ function AdminSchedulesSection() {
             />
           </Form.Item>
 
-          <Form.Item
-            name="shiftDate"
-            label="Ngày trực"
-            rules={[{ required: true, message: "Vui lòng chọn ngày trực" }]}
-          >
-            <DatePicker
-              style={{ width: "100%" }}
-              format="DD/MM/YYYY"
-              disabledDate={(date) => isPastAdminDate(date.format("YYYY-MM-DD"))}
-            />
-          </Form.Item>
-
-          <Form.Item
-            name="shiftType"
-            label="Ca trực"
-            rules={[{ required: true, message: "Vui lòng chọn ca trực" }]}
-          >
-            <Select
-              options={[
-                { label: "Ca Sáng (07:00 - 11:30)", value: "MORNING" },
-                { label: "Ca Chiều (13:00 - 17:00)", value: "AFTERNOON" },
-              ]}
-            />
-          </Form.Item>
+          <AdminShiftFields />
 
           <div className={styles.formActions}>
             <Button disabled={pending} onClick={() => setReceptionModalOpen(false)}>
@@ -2128,6 +2040,41 @@ function AdminSchedulesSection() {
 // -------------------------------------------------------------
 // 5. SETTINGS SECTION (DYNAMIC CONFIGS & TRIAGE RULES)
 // -------------------------------------------------------------
+function SettingsTable<T extends { id: string }>({
+  state,
+  columns,
+  page,
+  onPageChange,
+  empty,
+}: {
+  state: { data?: T[]; error: string; loading: boolean };
+  columns: ColumnsType<T>;
+  page: number;
+  onPageChange: (page: number) => void;
+  empty: string;
+}) {
+  const { data, loading, error } = state;
+  const current = data
+    ? Math.min(page, Math.max(1, Math.ceil(data.length / ADMIN_LIST_PAGINATION.pageSize)))
+    : page;
+  return (
+    <>
+      <p className={styles.tableHint}>Cuộn ngang để xem đầy đủ các cột.</p>
+      <Table<T>
+        scroll={{ x: 1000 }}
+        tableLayout="fixed"
+        locale={{ emptyText: error ? "Dữ liệu chưa tải được." : empty }}
+        dataSource={data || []}
+        columns={columns}
+        rowKey="id"
+        loading={loading}
+        pagination={{ ...ADMIN_LIST_PAGINATION, current, onChange: onPageChange }}
+        bordered
+      />
+    </>
+  );
+}
+
 function AdminSettingsSection() {
   const { message } = App.useApp();
   const [settingsTab, setSettingsTab] = useAdminSessionState("settings.tab", "configs");
@@ -2161,7 +2108,7 @@ function AdminSettingsSection() {
         void configsState.refresh();
       } catch (err: unknown) {
         if (isAdminConflict(err)) setConfigConflict(true);
-        message.error(adminErrorMessage(err));
+        message.error(adminErrorText(err));
       }
     }
   );
@@ -2176,7 +2123,7 @@ function AdminSettingsSection() {
       setConfigConflict(false);
       void configsState.refresh();
     } catch (error: unknown) {
-      message.error(adminErrorMessage(error));
+      message.error(adminErrorText(error));
     }
   });
 
@@ -2206,7 +2153,7 @@ function AdminSettingsSection() {
         setEditingRule(null);
         void triageRulesState.refresh();
       } catch (err: unknown) {
-        message.error(adminErrorMessage(err));
+        message.error(adminErrorText(err));
       }
     }
   );
@@ -2217,7 +2164,7 @@ function AdminSettingsSection() {
       message.success("Đã xóa quy tắc sàng lọc.");
       void triageRulesState.refresh();
     } catch (err: unknown) {
-      message.error(adminErrorMessage(err));
+      message.error(adminErrorText(err));
     }
   });
 
@@ -2361,31 +2308,12 @@ function AdminSettingsSection() {
       label: "Cấu Hình Động Hệ Thống",
       children: (
         <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
-          <p className={styles.tableHint}>Cuộn ngang để xem đầy đủ các cột.</p>
-          <Table
-            scroll={{ x: 1000 }}
-            tableLayout="fixed"
-            locale={{
-              emptyText: configsState.error ? "Dữ liệu chưa tải được." : "Chưa có cấu hình.",
-            }}
-            dataSource={configsState.data || []}
+          <SettingsTable
+            state={configsState}
             columns={configColumns}
-            rowKey="id"
-            loading={configsState.loading}
-            pagination={{
-              ...ADMIN_LIST_PAGINATION,
-              current: configsState.data
-                ? Math.min(
-                    configPage,
-                    Math.max(
-                      1,
-                      Math.ceil(configsState.data.length / ADMIN_LIST_PAGINATION.pageSize)
-                    )
-                  )
-                : configPage,
-              onChange: setConfigPage,
-            }}
-            bordered
+            page={configPage}
+            onPageChange={setConfigPage}
+            empty="Chưa có cấu hình."
           />
         </div>
       ),
@@ -2407,33 +2335,12 @@ function AdminSettingsSection() {
               + Thêm Quy Tắc Sàng Lọc
             </Button>
           </div>
-          <p className={styles.tableHint}>Cuộn ngang để xem đầy đủ các cột.</p>
-          <Table
-            scroll={{ x: 1000 }}
-            tableLayout="fixed"
-            locale={{
-              emptyText: triageRulesState.error
-                ? "Dữ liệu chưa tải được."
-                : "Chưa có quy tắc sàng lọc.",
-            }}
-            dataSource={triageRulesState.data || []}
+          <SettingsTable
+            state={triageRulesState}
             columns={triageColumns}
-            rowKey="id"
-            loading={triageRulesState.loading}
-            pagination={{
-              ...ADMIN_LIST_PAGINATION,
-              current: triageRulesState.data
-                ? Math.min(
-                    rulePage,
-                    Math.max(
-                      1,
-                      Math.ceil(triageRulesState.data.length / ADMIN_LIST_PAGINATION.pageSize)
-                    )
-                  )
-                : rulePage,
-              onChange: setRulePage,
-            }}
-            bordered
+            page={rulePage}
+            onPageChange={setRulePage}
+            empty="Chưa có quy tắc sàng lọc."
           />
         </div>
       ),
