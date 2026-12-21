@@ -1,4 +1,4 @@
-import { DESIGN_TOKENS as t } from "../design-tokens";
+import { DESIGN_TOKENS as t } from "@/lib/design-tokens";
 
 export const APP_THEME = {
   components: { Notification: { width: 480 } },
