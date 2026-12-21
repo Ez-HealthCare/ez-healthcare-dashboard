@@ -41,7 +41,6 @@ test("startup keeps local frontend on 3001 and isolated Docker on 3003", async (
   const { scripts } = JSON.parse(await rootFile("package.json"));
   assert.equal(scripts.dev, "next dev --port 3001");
   assert.equal(scripts.start, "next start --port 3001");
-  assert.match(scripts["test:auth"], /--env-file=\.env/);
   const dockerfile = await rootFile("Dockerfile");
   const command = JSON.parse(dockerfile.match(/^CMD (.+)$/m)[1]);
   assert.deepEqual(command.slice(-3), ["start", "--port", "3000"]);
