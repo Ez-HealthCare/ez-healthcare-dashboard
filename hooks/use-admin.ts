@@ -84,6 +84,7 @@ function adminReadError(error: unknown) {
 }
 
 export type {
+  StaffProfileInput,
   AdminUserItem,
   AdminUsersResponse,
   AdminStats,
