@@ -55,13 +55,9 @@ next-env.d.ts
 !/docs/product/
 /docs/product/*
 /tests/*
-# Keep the clinical handoff regression reproducible.
-!/tests/clinical-queue-regression.browser.mjs
+!/tests/*.test.mjs
+!/tests/register-next-aliases.mjs
 !/docs/product/nurse-keyword-review.md
-!/tests/nurse-keyword-review.browser.mjs
-!/tests/patient-declaration-ux.browser.mjs
-!/tests/shared-feedback.browser.mjs
 
 # Local landing visual QA and Chrome profiles
 .taste-skill/
-!/tests/landing.browser.mjs
