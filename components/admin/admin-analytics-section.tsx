@@ -1,4 +1,5 @@
 "use client";
+import { etaHistogram } from "@/lib/admin-analytics";
 import { roomTypeLabel } from "@/lib/constants/room-types";
 
 import { useAdminMutation, useAdminSessionState } from "@/hooks/use-admin-interaction";
@@ -270,32 +271,38 @@ export function AdminAnalyticsSection() {
         <>
           {/* 1. TOP KPI SUMMARY */}
           <div className={styles.statsGrid}>
-            <div className={styles.statCard} data-tone="cyan">
-              <span className={styles.statTitle}>Tổng lượt khám tiếp nhận</span>
-              <span className={styles.statValue}>{summary?.totalVisits || 0}</span>
-              <span className={styles.statDesc}>
-                {summary?.uniquePatients || 0} bệnh nhân duy nhất
-              </span>
-            </div>
-            <div className={styles.statCard} data-tone="red">
-              <span className={styles.statTitle}>Ca Cấp Cứu STAT</span>
-              <span className={styles.statValue}>{summary?.statEmergencyCount || 0}</span>
-              <span className={styles.statDesc}>Tỷ lệ cấp cứu: {summary?.emergencyRate || 0}%</span>
-            </div>
-            <div className={styles.statCard} data-tone="blue">
-              <span className={styles.statTitle}>Sai số ETA trung bình (MAE)</span>
-              <span className={styles.statValue}>
-                {eta?.maeMinutes ? `${eta.maeMinutes}m` : "0m"}
-              </span>
-              <span className={styles.statDesc}>{evaluatedCount} lượt dự báo hoàn tất thực tế</span>
-            </div>
-            <div className={styles.statCard} data-tone="green">
-              <span className={styles.statTitle}>Dự báo chuẩn (±3 phút)</span>
-              <span className={styles.statValue}>{eta?.within3MinRate || 0}%</span>
-              <span className={styles.statDesc}>
-                Đạt chuẩn ±5 phút: {eta?.within5MinRate || 0}%
-              </span>
-            </div>
+            {[
+              [
+                "cyan",
+                "Tổng lượt khám tiếp nhận",
+                summary?.totalVisits || 0,
+                `${summary?.uniquePatients || 0} bệnh nhân duy nhất`,
+              ],
+              [
+                "red",
+                "Ca Cấp Cứu STAT",
+                summary?.statEmergencyCount || 0,
+                `Tỷ lệ cấp cứu: ${summary?.emergencyRate || 0}%`,
+              ],
+              [
+                "blue",
+                "Sai số ETA trung bình (MAE)",
+                `${eta?.maeMinutes || 0}m`,
+                `${evaluatedCount} lượt dự báo hoàn tất thực tế`,
+              ],
+              [
+                "green",
+                "Dự báo chuẩn (±3 phút)",
+                `${eta?.within3MinRate || 0}%`,
+                `Đạt chuẩn ±5 phút: ${eta?.within5MinRate || 0}%`,
+              ],
+            ].map(([tone, title, value, description]) => (
+              <div key={tone} className={styles.statCard} data-tone={tone}>
+                <span className={styles.statTitle}>{title}</span>
+                <span className={styles.statValue}>{value}</span>
+                <span className={styles.statDesc}>{description}</span>
+              </div>
+            ))}
           </div>
 
           {/* 2. ETA PERFORMANCE CARD */}
@@ -368,85 +375,18 @@ export function AdminAnalyticsSection() {
                   Phân Bố Sai Số Dự Báo (Error Histogram)
                 </div>
                 <div className={styles.distBarContainer}>
-                  <div className={styles.distBarRow}>
-                    <span className={styles.distBarLabel}>Sai số ≤ 3 phút:</span>
-                    <div className={styles.distBarTrack}>
-                      <div
-                        className={styles.distBarFill}
-                        style={{
-                          background: "#059669",
-                          width: `${
-                            evaluatedCount > 0
-                              ? ((eta?.distribution.under3Min || 0) / evaluatedCount) * 100
-                              : 0
-                          }%`,
-                        }}
-                      />
+                  {etaHistogram(eta).map(({ key, label, color, count, percent }) => (
+                    <div key={key} className={styles.distBarRow}>
+                      <span className={styles.distBarLabel}>{label}:</span>
+                      <div className={styles.distBarTrack}>
+                        <div
+                          className={styles.distBarFill}
+                          style={{ background: color, width: `${percent}%` }}
+                        />
+                      </div>
+                      <span className={styles.distBarValue}>{count} ca</span>
                     </div>
-                    <span className={styles.distBarValue}>
-                      {eta?.distribution.under3Min || 0} ca
-                    </span>
-                  </div>
-
-                  <div className={styles.distBarRow}>
-                    <span className={styles.distBarLabel}>Sai số 3 - 5 phút:</span>
-                    <div className={styles.distBarTrack}>
-                      <div
-                        className={styles.distBarFill}
-                        style={{
-                          background: "#2563eb",
-                          width: `${
-                            evaluatedCount > 0
-                              ? ((eta?.distribution.from3To5Min || 0) / evaluatedCount) * 100
-                              : 0
-                          }%`,
-                        }}
-                      />
-                    </div>
-                    <span className={styles.distBarValue}>
-                      {eta?.distribution.from3To5Min || 0} ca
-                    </span>
-                  </div>
-
-                  <div className={styles.distBarRow}>
-                    <span className={styles.distBarLabel}>Sai số 5 - 10 phút:</span>
-                    <div className={styles.distBarTrack}>
-                      <div
-                        className={styles.distBarFill}
-                        style={{
-                          background: "#f59e0b",
-                          width: `${
-                            evaluatedCount > 0
-                              ? ((eta?.distribution.from5To10Min || 0) / evaluatedCount) * 100
-                              : 0
-                          }%`,
-                        }}
-                      />
-                    </div>
-                    <span className={styles.distBarValue}>
-                      {eta?.distribution.from5To10Min || 0} ca
-                    </span>
-                  </div>
-
-                  <div className={styles.distBarRow}>
-                    <span className={styles.distBarLabel}>Sai số &gt; 10 phút:</span>
-                    <div className={styles.distBarTrack}>
-                      <div
-                        className={styles.distBarFill}
-                        style={{
-                          background: "#ef4444",
-                          width: `${
-                            evaluatedCount > 0
-                              ? ((eta?.distribution.over10Min || 0) / evaluatedCount) * 100
-                              : 0
-                          }%`,
-                        }}
-                      />
-                    </div>
-                    <span className={styles.distBarValue}>
-                      {eta?.distribution.over10Min || 0} ca
-                    </span>
-                  </div>
+                  ))}
                 </div>
               </div>
             </div>

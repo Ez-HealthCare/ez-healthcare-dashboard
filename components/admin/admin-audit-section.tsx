@@ -12,19 +12,10 @@ import {
   type AuditLogItem,
 } from "@/hooks/use-admin";
 import { AdminLoadError } from "./admin-load-error";
+import { ROLE_COLORS } from "./admin-roles";
 import styles from "./admin-workspace.module.css";
 
 const { Title } = Typography;
-
-const ROLE_COLORS: Record<string, string> = {
-  ADMIN: "magenta",
-  DOCTOR: "purple",
-  NURSE: "cyan",
-  RECEPTIONIST: "orange",
-  LAB_TECHNICIAN: "blue",
-  EMERGENCY_STAFF: "volcano",
-  PATIENT: "green",
-};
 
 const ACTION_TAGS: Record<string, { color: string; label: string }> = {
   CHANGE_USER_ROLE: { color: "orange", label: "Thay đổi vai trò" },
@@ -112,13 +103,6 @@ export function AdminAuditSection() {
       ),
     },
     {
-      title: "Địa chỉ IP",
-      dataIndex: "ipAddress",
-      key: "ipAddress",
-      width: 130,
-      render: (ip?: string) => ip || "—",
-    },
-    {
       title: "Chi tiết",
       key: "actions",
       width: 90,
@@ -197,7 +181,7 @@ export function AdminAuditSection() {
       <div className={styles.tableCard}>
         <p className={styles.tableHint}>Cuộn ngang để xem đầy đủ các cột.</p>
         <Table
-          scroll={{ x: 1040 }}
+          scroll={{ x: 910 }}
           tableLayout="fixed"
           locale={{ emptyText: error ? "Dữ liệu chưa tải được." : "Không có sự kiện phù hợp." }}
           dataSource={data?.items || []}

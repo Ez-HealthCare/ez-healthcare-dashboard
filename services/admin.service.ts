@@ -138,7 +138,6 @@ export interface AuditLogItem {
   targetEntityType: string;
   targetEntityId: string;
   metadata?: Record<string, unknown>;
-  ipAddress?: string;
   createdAt: string;
 }
 
@@ -203,6 +202,27 @@ export interface DiagnosticItem {
   revision: number;
 }
 export type DiagnosticInput = Pick<DiagnosticItem, "name" | "code" | "departmentId">;
+type StaffInput = Pick<
+  AdminUserItem,
+  "name" | "email" | "role" | "phone" | "nationalId" | "gender" | "dateOfBirth"
+> & { specialtyId?: string };
+export type StaffProfileInput = Partial<Omit<StaffInput, "email" | "dateOfBirth">> & {
+  isActive?: boolean;
+};
+type StaffUpdate = StaffProfileInput & {
+  expectedRole?: string;
+  roleChangeReason?: string;
+  confirmAdminGrant?: boolean;
+  handoverConfirmed?: boolean;
+};
+type DepartmentInput = Pick<AdminDepartmentItem, "code" | "name" | "roomType"> &
+  Partial<Pick<AdminDepartmentItem, "floor" | "avgServiceTimeMin" | "maxQuotaPerSlot">> & {
+    specialtyId?: string;
+  };
+type RuleInput = Pick<TriageRuleItem, "symptomCode" | "symptomName" | "targetDepartmentId"> &
+  Partial<Pick<TriageRuleItem, "isRedFlag" | "contraindicationTags" | "priorityWeight">>;
+type ReportPeriod = { startDate?: string; endDate?: string };
+
 export const adminService = {
   getDiagnostics: () =>
     http.get<DiagnosticItem[]>(path("admin/diagnostic-services")).then((r) => r.data),
@@ -221,33 +241,11 @@ export const adminService = {
     limit?: number;
   }) => http.get<AdminUsersResponse>(path("admin/users"), { params }).then((r) => r.data),
 
-  createStaffUser: (payload: {
-    name: string;
-    email: string;
-    role: string;
-    specialtyId?: string;
-    phone?: string;
-    nationalId?: string;
-    gender?: string;
-    dateOfBirth?: string;
-  }) => http.post<AdminUserItem>(path("admin/users"), payload).then((r) => r.data),
+  createStaffUser: (payload: StaffInput) =>
+    http.post<AdminUserItem>(path("admin/users"), payload).then((r) => r.data),
 
-  updateStaffUser: (
-    id: string,
-    payload: {
-      name?: string;
-      phone?: string;
-      role?: string;
-      specialtyId?: string;
-      expectedRole?: string;
-      roleChangeReason?: string;
-      confirmAdminGrant?: boolean;
-      handoverConfirmed?: boolean;
-      nationalId?: string;
-      gender?: string;
-      isActive?: boolean;
-    }
-  ) => http.put<AdminUserItem>(path(`admin/users/${id}`), payload).then((r) => r.data),
+  updateStaffUser: (id: string, payload: StaffUpdate) =>
+    http.put<AdminUserItem>(path(`admin/users/${id}`), payload).then((r) => r.data),
 
   toggleUserStatus: (id: string, isActive: boolean) =>
     http
@@ -282,15 +280,8 @@ export const adminService = {
   restoreDepartment: (id: string) =>
     http.post<AdminDepartmentItem>(path(`admin/departments/${id}/restore`)).then((r) => r.data),
 
-  createDepartment: (payload: {
-    code: string;
-    name: string;
-    roomType: string;
-    specialtyId?: string;
-    floor?: number;
-    avgServiceTimeMin?: number;
-    maxQuotaPerSlot?: number;
-  }) => http.post<AdminDepartmentItem>(path("admin/departments"), payload).then((r) => r.data),
+  createDepartment: (payload: DepartmentInput) =>
+    http.post<AdminDepartmentItem>(path("admin/departments"), payload).then((r) => r.data),
 
   checkDepartmentClosure: (id: string) =>
     http
@@ -303,15 +294,7 @@ export const adminService = {
 
   updateDepartment: (
     id: string,
-    payload: {
-      name?: string;
-      roomType?: string;
-      specialtyId?: string;
-      floor?: number;
-      avgServiceTimeMin?: number;
-      maxQuotaPerSlot?: number;
-      isActive?: boolean;
-    }
+    payload: Partial<Omit<DepartmentInput, "code">> & { isActive?: boolean }
   ) => http.put<AdminDepartmentItem>(path(`admin/departments/${id}`), payload).then((r) => r.data),
 
   getSchedules: (shiftDate?: string, departmentCode?: string) =>
@@ -366,25 +349,11 @@ export const adminService = {
 
   getTriageRules: () => http.get<TriageRuleItem[]>(path("admin/triage-rules")).then((r) => r.data),
 
-  createTriageRule: (payload: {
-    symptomCode: string;
-    symptomName: string;
-    targetDepartmentId: string;
-    isRedFlag?: boolean;
-    contraindicationTags?: string[];
-    priorityWeight?: number;
-  }) => http.post<TriageRuleItem>(path("admin/triage-rules"), payload).then((r) => r.data),
+  createTriageRule: (payload: RuleInput) =>
+    http.post<TriageRuleItem>(path("admin/triage-rules"), payload).then((r) => r.data),
 
-  updateTriageRule: (
-    id: string,
-    payload: {
-      symptomName?: string;
-      targetDepartmentId?: string;
-      isRedFlag?: boolean;
-      contraindicationTags?: string[];
-      priorityWeight?: number;
-    }
-  ) => http.put<TriageRuleItem>(path(`admin/triage-rules/${id}`), payload).then((r) => r.data),
+  updateTriageRule: (id: string, payload: Partial<Omit<RuleInput, "symptomCode">>) =>
+    http.put<TriageRuleItem>(path(`admin/triage-rules/${id}`), payload).then((r) => r.data),
 
   deleteTriageRule: (id: string) =>
     http
@@ -407,23 +376,23 @@ export const adminService = {
   // HOSPITAL ANALYTICS & REPORTS
   // ---------------------------------------------------------
 
-  getReportSummary: (params?: { startDate?: string; endDate?: string; departmentId?: string }) =>
+  getReportSummary: (params?: ReportPeriod & { departmentId?: string }) =>
     http.get<ReportSummary>(path("admin/reports/summary"), { params }).then((r) => r.data),
 
-  getDepartmentReports: (params?: { startDate?: string; endDate?: string }) =>
+  getDepartmentReports: (params?: ReportPeriod) =>
     http
       .get<DepartmentReportItem[]>(path("admin/reports/departments"), { params })
       .then((r) => r.data),
 
-  getEtaPerformance: (params?: { startDate?: string; endDate?: string }) =>
+  getEtaPerformance: (params?: ReportPeriod) =>
     http
       .get<EtaPerformanceReport>(path("admin/reports/eta-performance"), { params })
       .then((r) => r.data),
 
-  getTriageRiskReport: (params?: { startDate?: string; endDate?: string }) =>
+  getTriageRiskReport: (params?: ReportPeriod) =>
     http.get<TriageRiskReport>(path("admin/reports/triage-risk"), { params }).then((r) => r.data),
 
-  exportReportCsv: (params?: { startDate?: string; endDate?: string }) =>
+  exportReportCsv: (params?: ReportPeriod) =>
     http
       .get(path("admin/reports/export"), {
         params,

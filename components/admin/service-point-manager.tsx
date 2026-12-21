@@ -4,7 +4,6 @@ import {
   App,
   Alert,
   Button,
-  DatePicker,
   Form,
   Input,
   Popconfirm,
@@ -18,10 +17,11 @@ import type { Dayjs } from "dayjs";
 import { useAdminSessionState } from "@/hooks/use-admin-interaction";
 import { AdminShiftGrid } from "./admin-shift-grid";
 import { formatDate, formatDateTime } from "@/lib/display-format";
-import { adminShiftPhase } from "@/lib/admin-schedule";
+import { AdminShiftFields } from "./admin-shift-fields";
+import { filterServicePoints } from "@/lib/admin-catalog";
+import { adminShiftPhase, isPastAdminShift } from "@/lib/admin-schedule";
 import { useAdminData, adminActions } from "@/hooks/use-admin";
 import { adminErrorText } from "@/lib/admin-error";
-import { isPastAdminDate, isPastAdminShift } from "@/lib/admin-schedule";
 import {
   servicePoints,
   type ServicePoint,
@@ -125,16 +125,7 @@ export function ServicePointManager({
       setBusy(false);
     }
   };
-  const filtered = (points.data ?? []).filter(
-    (p) =>
-      (kind === "ALL" || p.kind === kind) &&
-      (archivedView
-        ? p.status === "ARCHIVED"
-        : p.status !== "ARCHIVED" && (status === "ALL" || p.status === status)) &&
-      `${p.name} ${p.code} ${p.location}`
-        .toLocaleLowerCase("vi")
-        .includes(search.toLocaleLowerCase("vi"))
-  );
+  const filtered = filterServicePoints(points.data ?? [], search, kind, status, archivedView);
   const open = (p?: ServicePoint) => {
     setEditorSession((value) => value + 1);
     setEditing(p);
@@ -638,21 +629,7 @@ export function ServicePointManager({
               options={(nurses.data?.items ?? []).map((n) => ({ value: n.id, label: n.name }))}
             />
           </Form.Item>
-          <Form.Item name="shiftDate" label="Ngày trực" rules={[{ required: true }]}>
-            <DatePicker
-              format="DD/MM/YYYY"
-              className={styles.date}
-              disabledDate={(date) => isPastAdminDate(date.format("YYYY-MM-DD"))}
-            />
-          </Form.Item>
-          <Form.Item name="shiftType" label="Ca trực" rules={[{ required: true }]}>
-            <Select
-              options={[
-                { value: "MORNING", label: "Sáng · 07:00–11:30" },
-                { value: "AFTERNOON", label: "Chiều · 13:00–17:00" },
-              ]}
-            />
-          </Form.Item>
+          <AdminShiftFields compact />
           <div className={styles.actions}>
             <Button htmlType="submit" type="primary" loading={busy}>
               Xác nhận phân ca

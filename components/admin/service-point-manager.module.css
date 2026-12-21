@@ -47,9 +47,6 @@
 .note {
   margin-top: 16px;
 }
-.date {
-  width: 100%;
-}
 @media (max-width: 640px) {
   .panel {
     padding: 16px;

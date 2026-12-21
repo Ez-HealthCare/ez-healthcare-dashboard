@@ -55,6 +55,7 @@ next-env.d.ts
 !/docs/product/
 /docs/product/*
 /tests/*
+!/tests/admin-actions.test.mjs
 # Keep the clinical handoff regression reproducible.
 !/tests/clinical-queue-regression.browser.mjs
 !/docs/product/nurse-keyword-review.md

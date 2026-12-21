@@ -3,7 +3,8 @@
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "test:unit": "node --import ./tests/register-next-aliases.mjs --test tests/http-client.test.mjs tests/auth-services.test.mjs tests/api-boundaries.test.mjs tests/clinical-contract.test.mjs tests/constants.test.mjs tests/workspace-policy.test.mjs tests/patient-journey.test.mjs tests/admin-schedule.test.mjs tests/admin-archive.test.mjs tests/admin-error.test.mjs tests/room-types.test.mjs tests/lab-worklist.test.mjs",
+    "test:admin:cov": "node --experimental-test-coverage --test-coverage-include=\"**/lib/admin-*.ts\" --test-coverage-include=\"**/services/admin.service.ts\" --test-coverage-include=\"**/services/service-point.service.ts\" --import ./tests/register-next-aliases.mjs --test tests/admin-*.test.mjs",
+    "test:unit": "node --import ./tests/register-next-aliases.mjs --test tests/http-client.test.mjs tests/auth-services.test.mjs tests/api-boundaries.test.mjs tests/clinical-contract.test.mjs tests/constants.test.mjs tests/workspace-policy.test.mjs tests/patient-journey.test.mjs tests/admin-schedule.test.mjs tests/admin-archive.test.mjs tests/admin-error.test.mjs tests/admin-actions.test.mjs tests/room-types.test.mjs tests/lab-worklist.test.mjs",
     "test:login-layout": "node tests/login-layout.browser.mjs",
     "test:patient-journey": "node tests/patient-journey.browser.mjs",
     "test:patient-ui": "node tests/patient-ui-audit.browser.mjs",
